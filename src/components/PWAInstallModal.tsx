@@ -76,19 +76,19 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
             {/* PWA Benefits */}
             <div className="grid grid-cols-2 gap-2 text-xs text-zinc-300">
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800/80">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                <Check className="w-4 h-4 text-yellow-400 shrink-0" />
                 <span>Full-Screen Player</span>
               </div>
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800/80">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                <Check className="w-4 h-4 text-yellow-400 shrink-0" />
                 <span>Offline Caching</span>
               </div>
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800/80">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                <Check className="w-4 h-4 text-yellow-400 shrink-0" />
                 <span>One-Tap Radio</span>
               </div>
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800/80">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                <Check className="w-4 h-4 text-yellow-400 shrink-0" />
                 <span>Instant Home Access</span>
               </div>
             </div>

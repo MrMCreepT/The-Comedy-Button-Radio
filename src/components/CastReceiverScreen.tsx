@@ -86,7 +86,7 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
 
         <div className="flex items-center gap-2 sm:gap-3">
           {voiceBoostEnabled && (
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-800/60 text-emerald-400 text-xs font-bold shadow-sm">
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-yellow-950/80 border border-yellow-500/60 text-yellow-400 text-xs font-bold shadow-sm">
               <Sparkles className="w-3.5 h-3.5 animate-pulse" />
               <span>Voice Boost Active</span>
             </div>

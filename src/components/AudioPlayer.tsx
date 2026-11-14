@@ -404,10 +404,10 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     triggerHaptic(8);
                     openCastModal();
                   }}
-                  className={`min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer font-semibold transition-colors active:bg-zinc-800 ${
+                  className={`min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer font-semibold transition-colors active:scale-95 ${
                     isCasting
-                      ? 'bg-emerald-950/80 border-emerald-600/80 text-emerald-400 shadow-sm shadow-emerald-950/40'
-                      : 'bg-zinc-900 border-zinc-700/80 text-zinc-200 hover:text-white'
+                      ? 'bg-[#facc15]/15 border-[#facc15]/40 text-[#facc15] shadow-sm'
+                      : 'bg-[#141414] border-white/10 text-neutral-200 hover:text-white'
                   }`}
                   title={isCasting ? `Casting to ${castDeviceName || 'Device'}` : 'Cast to TV or Speakers'}
                   aria-label="Cast to TV or Speakers"
@@ -419,16 +419,16 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 {/* Voice Boost & Dynamic Range Compressor Toggle (≥ 48px Target) */}
                 <button
                   onClick={toggleVoiceBoost}
-                  className={`min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer font-semibold transition-all active:bg-zinc-800 ${
+                  className={`min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer font-semibold transition-all active:scale-95 ${
                     voiceBoostEnabled
-                      ? 'bg-amber-950/80 border-amber-600/80 text-amber-300 shadow-sm shadow-amber-950/50'
-                      : 'bg-zinc-900 border-zinc-700/80 text-zinc-200 hover:text-white'
+                      ? 'bg-[#facc15]/15 border-[#facc15]/40 text-[#facc15] shadow-sm'
+                      : 'bg-[#141414] border-white/10 text-neutral-200 hover:text-white'
                   }`}
                   title={voiceBoostEnabled ? 'Voice Boost Active (Tap to disable)' : 'Enable Speech Vocal Boost & Compressor'}
                   aria-label="Voice Boost and Equalizer"
                   aria-pressed={voiceBoostEnabled}
                 >
-                  <Sparkles className={`w-4 h-4 ${voiceBoostEnabled ? 'text-amber-400' : 'text-zinc-400'}`} />
+                  <Sparkles className={`w-4 h-4 ${voiceBoostEnabled ? 'text-[#facc15]' : 'text-neutral-400'}`} />
                   <span>Boost</span>
                 </button>
 
@@ -439,11 +439,11 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     setIsMobileExpanded(false);
                     openCastReceiver();
                   }}
-                  className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700/80 text-zinc-200 hover:text-white flex items-center justify-center gap-1.5 font-semibold cursor-pointer active:bg-zinc-800"
+                  className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-neutral-200 hover:text-white flex items-center justify-center gap-1.5 font-semibold cursor-pointer active:scale-95"
                   title="Open Dedicated TV Receiver Screen"
                   aria-label="Open Dedicated TV Receiver Screen"
                 >
-                  <Tv className="w-4 h-4 text-purple-400" />
+                  <Tv className="w-4 h-4 text-white" />
                   <span>TV</span>
                 </button>
 
@@ -486,12 +486,12 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   onClick={handleToggleOfflineCurrent}
-                  className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer font-semibold transition-colors active:bg-zinc-800 ${
+                  className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer font-semibold transition-colors active:scale-95 ${
                     isCurrentOffline
-                      ? 'bg-emerald-950/80 border-emerald-600/80 text-emerald-300 shadow-sm'
+                      ? 'bg-[#facc15]/15 border-[#facc15]/40 text-[#facc15] shadow-sm'
                       : isDownloadingCurrent
-                      ? 'bg-zinc-800 border-yellow-600/80 text-yellow-300'
-                      : 'bg-zinc-900 border-zinc-700/80 text-zinc-200 hover:text-white'
+                      ? 'bg-neutral-800 border-[#facc15]/40 text-[#facc15]'
+                      : 'bg-[#141414] border-white/10 text-neutral-200 hover:text-white'
                   }`}
                   title={
                     isCurrentOffline
@@ -504,12 +504,12 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 >
                   {isDownloadingCurrent ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-yellow-400" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#facc15]" />
                       <span className="font-mono text-xs">{currentDownloadProgress}%</span>
                     </>
                   ) : isCurrentOffline ? (
                     <>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      <CheckCircle2 className="w-4 h-4 text-[#facc15]" />
                       <span>Offline</span>
                     </>
                   ) : (
@@ -527,11 +527,11 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     setIsMobileExpanded(false);
                     openStorageModal();
                   }}
-                  className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700/80 text-zinc-200 hover:text-white flex items-center justify-center gap-1.5 font-semibold cursor-pointer active:bg-zinc-800"
+                  className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-neutral-200 hover:text-white flex items-center justify-center gap-1.5 font-semibold cursor-pointer active:scale-95"
                   title="Manage offline storage & downloads"
                   aria-label="Manage offline storage and downloads"
                 >
-                  <HardDrive className="w-4 h-4 text-emerald-400" />
+                  <HardDrive className="w-4 h-4 text-[#facc15]" />
                   <span>Cache</span>
                 </button>
               </div>
@@ -541,17 +541,17 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
       </AnimatePresence>
 
       {/* ========================================================================= */}
-      {/* DOCKED BOTTOM BAR (Responsive for both Mobile and Desktop)                */}
+      {/* DOCKED BOTTOM BAR (Dark Neo-Brutalist Pill Dock for Mobile & Desktop)     */}
       {/* ========================================================================= */}
       <aside
         aria-label="Audio playback bar"
-        className="fixed bottom-0 left-0 right-0 z-40 bg-[#14161c]/95 backdrop-blur-xl border-t border-white/10 text-zinc-100 shadow-2xl transition-all duration-200 select-none"
+        className="fixed bottom-0 left-0 right-0 z-40 bg-[#0a0a0a]/95 backdrop-blur-xl border-t border-white/10 text-white shadow-[0_-8px_32px_rgba(0,0,0,0.85)] transition-all duration-150 select-none"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        {/* Top micro progress accent line */}
-        <div className="relative w-full h-1 bg-white/10">
+        {/* Top micro progress accent line in solid electric yellow */}
+        <div className="relative w-full h-[3px] bg-white/10">
           <div
-            className="absolute top-0 left-0 bottom-0 bg-gradient-to-r from-[#ff6355] to-[#f4be47] transition-all"
+            className="absolute top-0 left-0 bottom-0 bg-[#facc15] shadow-[0_0_8px_#facc15] transition-all"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -565,7 +565,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
             className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer select-none"
             onClick={() => setIsMobileExpanded(true)}
           >
-            <div className="relative shrink-0 w-11 h-11 rounded-lg overflow-hidden border border-zinc-700 shadow-sm">
+            <div className="relative shrink-0 w-11 h-11 rounded-lg overflow-hidden border border-white/15 shadow-sm">
               <img
                 src={getArtworkUrl(currentEpisode.imageUrl)}
                 alt={currentEpisode.title}
@@ -574,11 +574,11 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 referrerPolicy="no-referrer"
               />
               {isPlaying && (
-                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                   <div className="flex items-end gap-0.5 h-2.5">
-                    <span className="w-0.5 bg-red-500 rounded-full eq-bar-1" />
-                    <span className="w-0.5 bg-red-500 rounded-full eq-bar-2" />
-                    <span className="w-0.5 bg-red-500 rounded-full eq-bar-3" />
+                    <span className="w-0.5 bg-[#ef4444] rounded-full eq-bar-1" />
+                    <span className="w-0.5 bg-[#ef4444] rounded-full eq-bar-2" />
+                    <span className="w-0.5 bg-[#ef4444] rounded-full eq-bar-3" />
                   </div>
                 </div>
               )}
@@ -586,18 +586,18 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 mb-0.5">
-                <span className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded ${
+                <span className={`text-[9px] font-heading font-black uppercase px-1.5 py-0.2 rounded ${
                   playMode === 'radio'
-                    ? 'bg-red-950 text-red-300 border border-red-800/60'
-                    : 'bg-zinc-800 text-zinc-300'
+                    ? 'bg-[#ef4444] text-white'
+                    : 'bg-[#141414] text-[#facc15] border border-white/10'
                 }`}>
-                  {playMode === 'radio' ? 'Live' : 'Ep'}
+                  {playMode === 'radio' ? 'LIVE' : 'VAULT'}
                 </span>
-                <span className="text-[11px] font-mono text-zinc-300">
+                <span className="text-[11px] font-mono text-neutral-400 tabular-nums">
                   {formatSeconds(currentTime)} / {formatSeconds(duration || 0)}
                 </span>
               </div>
-              <p className="text-xs font-semibold text-zinc-100 truncate">
+              <p className="text-xs font-heading font-bold text-white truncate">
                 {currentEpisode.title}
               </p>
             </div>
@@ -607,13 +607,13 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
           <div className="flex items-center gap-1 shrink-0">
             {/* Cast Quick Button (48px Touch Target) */}
             <motion.button
-              whileTap={{ scale: 0.88 }}
+              whileTap={{ scale: 0.92 }}
               onClick={() => {
                 triggerHaptic(8);
                 openCastModal();
               }}
               className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center cursor-pointer transition-colors ${
-                isCasting ? 'text-emerald-400 bg-emerald-950/50' : 'text-zinc-300 active:text-white active:bg-zinc-800'
+                isCasting ? 'text-[#facc15] bg-[#facc15]/15' : 'text-neutral-300 active:text-white'
               }`}
               title={isCasting ? `Casting to ${castDeviceName || 'Device'}` : 'Cast to TV or Speakers'}
               aria-label="Cast to TV or Speakers"
@@ -891,14 +891,14 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 <div className="flex items-center gap-1 sm:gap-1.5 w-1/4 justify-end">
                   {/* Cast to External Device (48px Touch Target) */}
                   <motion.button
-                    whileTap={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={() => {
                       triggerHaptic(8);
                       openCastModal();
                     }}
                     className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center transition-colors cursor-pointer relative ${
                       isCasting
-                        ? 'text-emerald-400 hover:text-emerald-300 bg-emerald-950/60 border border-emerald-700/50 shadow-sm'
+                        ? 'text-yellow-400 bg-yellow-950/40 border border-yellow-400/60 shadow-sm'
                         : 'text-zinc-300 hover:text-white hover:bg-zinc-800/80'
                     }`}
                     title={isCasting ? `Casting to ${castDeviceName || 'Device'}` : 'Cast to TV or Speakers'}
@@ -906,29 +906,29 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                   >
                     <Cast className={`w-4 h-4 ${isCasting ? 'animate-pulse' : ''}`} />
                     {isCasting && (
-                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0e111a]" />
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-yellow-400 ring-2 ring-[#0a0a0a]" />
                     )}
                   </motion.button>
 
                   {/* Voice Boost Toggle (48px Touch Target) */}
                   <motion.button
-                    whileTap={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={toggleVoiceBoost}
                     className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center transition-colors cursor-pointer relative ${
                       voiceBoostEnabled
-                        ? 'text-amber-300 bg-amber-950/60 border border-amber-600/60 shadow-sm'
+                        ? 'text-yellow-400 bg-yellow-950/50 border border-yellow-400/70 shadow-sm'
                         : 'text-zinc-300 hover:text-white hover:bg-zinc-800/80'
                     }`}
                     title={voiceBoostEnabled ? 'Voice Boost & EQ Active (Click to disable)' : 'Enable Speech Vocal Boost & Compressor'}
                     aria-label="Voice Boost and Equalizer"
                     aria-pressed={voiceBoostEnabled}
                   >
-                    <Sparkles className={`w-4 h-4 ${voiceBoostEnabled ? 'text-amber-400' : ''}`} />
+                    <Sparkles className={`w-4 h-4 ${voiceBoostEnabled ? 'text-yellow-400' : ''}`} />
                   </motion.button>
 
                   {/* TV Receiver Mode Screen (48px Touch Target) */}
                   <motion.button
-                    whileTap={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={() => {
                       triggerHaptic(8);
                       openCastReceiver();
@@ -937,12 +937,12 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     title="Open Dedicated TV Receiver Screen"
                     aria-label="Open Dedicated TV Receiver Screen"
                   >
-                    <Tv className="w-4 h-4 text-purple-400" />
+                    <Tv className="w-4 h-4 text-yellow-400" />
                   </motion.button>
 
                   {/* Listening Stats & Highlights (48px Touch Target) */}
                   <motion.button
-                    whileTap={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={() => {
                       triggerHaptic(8);
                       openStatsModal();
@@ -951,12 +951,12 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     title="Listening Statistics & Year-in-Review Highlights"
                     aria-label="Listening Statistics & Year-in-Review Highlights"
                   >
-                    <BarChart3 className="w-4 h-4 text-red-400" />
+                    <BarChart3 className="w-4 h-4 text-red-500" />
                   </motion.button>
 
                   {/* Show Notes shortcut button (48px Touch Target) */}
                   <motion.button
-                    whileTap={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={() => {
                       triggerHaptic(8);
                       onOpenEpisode?.(currentEpisode);
@@ -970,8 +970,8 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
 
                   {/* Favorite (48px Touch Target) */}
                   <motion.button
-                    whileTap={{ scale: 0.85 }}
-                    animate={{ scale: favorited ? [1, 1.3, 1] : 1 }}
+                    whileTap={{ scale: 0.9 }}
+                    animate={{ scale: favorited ? [1, 1.25, 1] : 1 }}
                     transition={{ type: 'spring', stiffness: 500, damping: 20 }}
                     onClick={() => {
                       triggerHaptic(10);
@@ -991,11 +991,11 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
 
                   {/* Offline IndexedDB Save (48px Touch Target) */}
                   <motion.button
-                    whileTap={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={handleToggleOfflineCurrent}
                     className={`min-h-[48px] px-2.5 rounded-xl transition-colors cursor-pointer hidden sm:flex items-center gap-1.5 text-xs ${
                       isCurrentOffline
-                        ? 'text-emerald-300 bg-emerald-950/60 border border-emerald-700/50'
+                        ? 'text-yellow-400 bg-yellow-950/40 border border-yellow-400/60'
                         : isDownloadingCurrent
                         ? 'text-yellow-300 bg-zinc-800'
                         : 'text-zinc-300 hover:text-white hover:bg-zinc-800/80'
@@ -1016,8 +1016,8 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       </>
                     ) : isCurrentOffline ? (
                       <>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                        <span className="text-[11px] hidden xl:inline font-semibold">Saved</span>
+                        <CheckCircle2 className="w-4 h-4 text-yellow-400" />
+                        <span className="text-[11px] hidden xl:inline font-bold">Saved</span>
                       </>
                     ) : (
                       <>

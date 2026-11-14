@@ -272,7 +272,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
               onClick={handleToggleOffline}
               className={`min-h-[48px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 isOffline
-                  ? 'bg-emerald-950/80 text-emerald-300 border-emerald-600/80 shadow-sm'
+                  ? 'bg-yellow-400 text-black border-yellow-400 shadow-sm font-bold'
                   : isDownloading
                   ? 'bg-zinc-800 text-yellow-300 border-zinc-700'
                   : 'bg-zinc-900 border-zinc-700/80 text-zinc-200 hover:text-white hover:bg-zinc-800'
@@ -292,7 +292,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
                 </>
               ) : isOffline ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <CheckCircle2 className="w-4 h-4 text-black" />
                   <span>Saved Offline</span>
                 </>
               ) : (

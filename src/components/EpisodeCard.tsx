@@ -43,7 +43,7 @@ function HighlightedSnippet({
         part.toLowerCase() === highlight.trim().toLowerCase() ? (
           <mark
             key={i}
-            className="bg-[#ff6355]/30 text-[#ff897a] px-1 py-0.5 rounded font-bold border border-[#ff6355]/40"
+            className="bg-[#facc15]/20 text-[#facc15] px-1 py-0.5 rounded font-bold border border-[#facc15]/40"
           >
             {part}
           </mark>
@@ -107,9 +107,9 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
       layout="position"
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`group bg-[#181a20] hover:bg-[#1f222a] border rounded-[28px] p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between gap-3 shadow-md select-none ${
+      className={`group bg-[#141414] hover:bg-[#1a1a1a] border rounded-2xl p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between gap-3 shadow-md select-none ${
         isCurrent
-          ? 'border-[#ff6355] ring-2 ring-[#ff6355]/30'
+          ? 'border-[#ef4444] ring-1 ring-[#ef4444]/40'
           : 'border-white/10 hover:border-white/20'
       }`}
     >
@@ -117,8 +117,8 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         {/* Left: Thumbnail + Play Overlay */}
         <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1 w-full">
-          {/* Rounded-2xl Artwork Badge from reference */}
-          <div className="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-[20px] overflow-hidden border border-white/10 shadow-md bg-zinc-900">
+          {/* Rounded Artwork Thumbnail */}
+          <div className="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-white/10 shadow-md bg-neutral-900">
             <img
               src={getArtworkUrl(episode.imageUrl || artworkFallback)}
               alt={episode.title}
@@ -148,18 +148,18 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
               {episode.episodeNumber && (
-                <span className="text-[10px] font-mono font-bold uppercase bg-[#ff6355] text-white px-2 py-0.5 rounded-full shadow-sm">
+                <span className="text-[10px] font-mono font-bold uppercase bg-[#ef4444] text-white px-2 py-0.5 rounded-full shadow-sm">
                   EP #{episode.episodeNumber}
                 </span>
               )}
               {episode.isBonus && (
-                <span className="text-[10px] font-heading font-black uppercase bg-[#f4be47] text-zinc-950 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-heading font-black uppercase bg-[#facc15] text-black px-2 py-0.5 rounded-full">
                   Special
                 </span>
               )}
               {listened && (
                 <span className="text-[10px] text-zinc-400 font-mono flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded-full">
-                  <Check className="w-3 h-3 text-[#9fe4c9]" /> Played
+                  <Check className="w-3 h-3 text-[#facc15]" /> Played
                 </span>
               )}
 
@@ -181,7 +181,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             <h3
               onClick={() => onOpenEpisode(episode)}
               className={`font-heading font-black text-base sm:text-lg uppercase tracking-tight truncate cursor-pointer transition-colors leading-tight ${
-                isCurrent ? 'text-[#ff6355]' : 'text-white hover:text-[#ff897a]'
+                isCurrent ? 'text-[#ef4444]' : 'text-white hover:text-neutral-300'
               }`}
               title={episode.title}
             >
@@ -192,7 +192,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             <p className="text-xs text-zinc-400 line-clamp-1 mt-0.5">
               {snippetData.isMatched ? (
                 <span className="text-zinc-300">
-                  <span className="text-[#ff6355] font-semibold mr-1">
+                  <span className="text-[#facc15] font-semibold mr-1">
                     Show notes match:
                   </span>
                   <HighlightedSnippet
@@ -228,7 +228,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             onClick={onPlay}
             className={`px-3.5 py-2 rounded-full font-heading font-black text-xs uppercase tracking-tight flex items-center gap-1.5 transition-all cursor-pointer ${
               isCurrent
-                ? 'bg-[#ff6355] text-white shadow-md'
+                ? 'bg-[#ef4444] text-white shadow-md'
                 : 'bg-white/10 hover:bg-white/20 text-white'
             }`}
           >
@@ -242,7 +242,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             onClick={() => onToggleFavorite(episode.id)}
             className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
               favorited
-                ? 'bg-[#ff6355]/20 text-[#ff6355]'
+                ? 'bg-[#ef4444]/20 text-[#ef4444]'
                 : 'bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white'
             }`}
             title={favorited ? 'Favorited' : 'Bookmark Episode'}
@@ -258,14 +258,14 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             disabled={isDownloading}
             className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
               isOffline
-                ? 'bg-[#9fe4c9]/20 text-[#9fe4c9]'
+                ? 'bg-[#facc15] text-black font-bold'
                 : 'bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white'
             }`}
             title={isOffline ? 'Downloaded offline' : 'Download for offline playback'}
             aria-label="Download for offline playback"
           >
             {isDownloading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-[#f4be47]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[#facc15]" />
             ) : isOffline ? (
               <HardDriveDownload className="w-4 h-4" />
             ) : (
@@ -284,7 +284,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             <FileText className="w-4 h-4" />
           </button>
 
-          {/* Signature Circular Action Arrow Button (from reference) */}
+          {/* Signature Circular Action Arrow Button */}
           <ActionArrowButton
             theme="light"
             size="sm"
@@ -303,9 +303,9 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             exit={{ opacity: 0, height: 0 }}
             className="pt-3 border-t border-white/10 overflow-hidden"
           >
-            <div className="bg-black/30 rounded-2xl p-4 text-xs text-zinc-300 leading-relaxed font-sans">
+            <div className="bg-black/40 rounded-xl p-4 text-xs text-zinc-300 leading-relaxed font-sans border border-white/5">
               <div className="flex items-center justify-between mb-2">
-                <span className="font-heading font-black uppercase text-[10px] text-[#f4be47]">
+                <span className="font-heading font-black uppercase text-[10px] text-[#facc15]">
                   FULL SHOW NOTES
                 </span>
                 <button

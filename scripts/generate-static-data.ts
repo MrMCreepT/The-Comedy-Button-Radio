@@ -25,7 +25,8 @@ async function generateStaticData() {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
         "Accept": "application/rss+xml, application/xml, text/xml"
-      }
+      },
+      signal: AbortSignal.timeout(12000),
     });
     if (res.ok) {
       xmlText = await res.text();
@@ -34,10 +35,25 @@ async function generateStaticData() {
     }
   } catch (err) {
     console.warn("Primary failed, attempting fallback:", err);
-    const fb = await fetch(FALLBACK_RSS_URL, {
-      headers: { "User-Agent": "Mozilla/5.0" }
-    });
-    xmlText = await fb.text();
+    try {
+      const fb = await fetch(FALLBACK_RSS_URL, {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!fb.ok) {
+        throw new Error(`Fallback returned HTTP ${fb.status}`);
+      }
+      xmlText = await fb.text();
+    } catch (fbErr) {
+      const outputDir = path.join(process.cwd(), "public", "data");
+      const metaPath = path.join(outputDir, "info.json");
+      const episodesPath = path.join(outputDir, "episodes.json");
+      if (fs.existsSync(metaPath) && fs.existsSync(episodesPath)) {
+        console.warn("RSS feeds unreachable during build; preserving existing static dataset.", fbErr);
+        return;
+      }
+      throw fbErr;
+    }
   }
 
   const parser = new XMLParser({

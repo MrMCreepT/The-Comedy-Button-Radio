@@ -35,7 +35,7 @@ export const HOST_ERAS: HostEraInfo[] = [
     shortLabel: 'Kristin Era',
     tagline: 'Kristin Van De Yar (Charron) joins as the official fifth host leading into the Grand Finale',
     hosts: ['Brian Altano', 'Scott Bromley', 'Ryan Scott', 'Max Scoville', 'Kristin Van De Yar'],
-    color: 'purple',
+    color: 'yellow',
     episodesRange: 'Dec 2017 - Feb 2024'
   },
   {
@@ -44,7 +44,7 @@ export const HOST_ERAS: HostEraInfo[] = [
     shortLabel: 'Core 4 Era',
     tagline: 'Brian, Scott, Ryan, and Max holding down the fort with beloved regular guest co-hosts',
     hosts: ['Brian Altano', 'Scott Bromley', 'Ryan Scott', 'Max Scoville'],
-    color: 'emerald',
+    color: 'red',
     episodesRange: 'May 2014 - Nov 2017'
   },
   {
@@ -53,7 +53,7 @@ export const HOST_ERAS: HostEraInfo[] = [
     shortLabel: 'Finale Run',
     tagline: 'The climactic final chapter, reunions, and milestone episodes culminating in the 3-hour finale',
     hosts: ['Brian', 'Scott', 'Ryan', 'Max', 'Kristin', 'Special Guests'],
-    color: 'rose',
+    color: 'red',
     episodesRange: '2021 - 2024'
   },
   {
@@ -62,7 +62,7 @@ export const HOST_ERAS: HostEraInfo[] = [
     shortLabel: 'Specials',
     tagline: 'Full-length movie audio commentary tracks, live shows, and special event releases',
     hosts: ['The Full Crew'],
-    color: 'indigo',
+    color: 'yellow',
     episodesRange: 'Archive Vault'
   }
 ];

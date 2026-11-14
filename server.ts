@@ -1131,6 +1131,14 @@ app.get("/api/audio-proxy", async (req, res) => {
     return res.status(400).json({ error: "Missing url parameter" });
   }
 
+  const controller = new AbortController();
+  const handleAbort = () => {
+    if (!res.writableEnded) {
+      controller.abort();
+    }
+  };
+  res.on("close", handleAbort);
+
   try {
     const headers: Record<string, string> = {
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -1140,11 +1148,28 @@ app.get("/api/audio-proxy", async (req, res) => {
       headers["range"] = req.headers.range;
     }
 
-    const fetchRes = await fetch(targetUrl, { headers });
+    const fetchRes = await fetch(targetUrl, {
+      headers,
+      signal: controller.signal,
+    });
     res.status(fetchRes.status);
+
+    const skippedHeaders = new Set([
+      "connection",
+      "keep-alive",
+      "transfer-encoding",
+      "upgrade",
+      "content-encoding",
+      "proxy-authenticate",
+      "proxy-authorization",
+      "te",
+      "trailers",
+      "content-security-policy",
+      "set-cookie",
+    ]);
+
     fetchRes.headers.forEach((value, key) => {
-      const lowerKey = key.toLowerCase();
-      if (lowerKey !== "content-security-policy" && lowerKey !== "set-cookie") {
+      if (!skippedHeaders.has(key.toLowerCase())) {
         res.setHeader(key, value);
       }
     });
@@ -1153,13 +1178,36 @@ app.get("/api/audio-proxy", async (req, res) => {
     if (fetchRes.body) {
       // Stream directly to client to prevent Node.js heap overflow
       const nodeStream = Readable.fromWeb(fetchRes.body as any);
+      nodeStream.on("error", (streamErr: any) => {
+        if (streamErr?.name !== "AbortError") {
+          console.warn("Audio proxy stream error:", streamErr?.message || streamErr);
+        }
+        if (!res.writableEnded) {
+          res.end();
+        }
+      });
+      res.on("close", () => {
+        if (!nodeStream.destroyed) {
+          nodeStream.destroy();
+        }
+      });
       nodeStream.pipe(res);
     } else {
       res.end();
     }
   } catch (err: any) {
+    if (err?.name === "AbortError") {
+      if (!res.writableEnded) {
+        res.end();
+      }
+      return;
+    }
     console.error("Audio proxy error:", err);
-    res.status(500).json({ error: "Failed to proxy audio", details: err.message });
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Failed to proxy audio", details: err.message });
+    } else if (!res.writableEnded) {
+      res.end();
+    }
   }
 });
 

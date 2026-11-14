@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import { Episode } from '../types';
 import { computeClientStreamTimeline } from '../utils/timelineScheduler';
-import { getEpisodes } from '../services/api';
+import { getEpisodes, getStreamTimeline } from '../services/api';
 import { getArtworkUrl } from '../utils/assets';
 import { castService } from '../services/castService';
 import {
@@ -115,6 +115,12 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const playlistRef = useRef<Episode[]>([]);
   const [playlist, setPlaylistState] = useState<Episode[]>([]);
   const isPlayingRef = useRef(false);
+  const playbackRateRef = useRef(playbackRate);
+  const volumeRef = useRef(volume);
+  const isMutedRef = useRef(isMuted);
+  const loadSequenceRef = useRef(0);
+  const autoplayPendingRef = useRef(false);
+  const errorRetriedSeqRef = useRef<number | null>(null);
   const lastResumeSaveTimeRef = useRef<number>(0);
   const lastStatsRecordTimeRef = useRef<number>(0);
   const preDuckVolumeRef = useRef<number | null>(null);
@@ -135,6 +141,9 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   currentEpisodeRef.current = currentEpisode;
   playModeRef.current = playMode;
   isPlayingRef.current = isPlaying;
+  playbackRateRef.current = playbackRate;
+  volumeRef.current = volume;
+  isMutedRef.current = isMuted;
 
   const { voiceBoostEnabled, toggleVoiceBoost } = useAudioEffects({
     audioRef,
@@ -143,6 +152,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const playPreviousEpisodeRef = useRef<() => void>(() => {});
   const playNextEpisodeRef = useRef<() => void>(() => {});
+  const transitionToNextEpisodeRef = useRef<(endedEpisode?: Episode | null) => void>(() => {});
 
   const { updateMediaSession, updatePositionState } = useMediaSession({
     audioRef,
@@ -201,82 +211,248 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     getEpisodes().then(({ episodes }) => {
       if (playlistRef.current.length === 0) {
         playlistRef.current = episodes;
+        setPlaylistState(episodes);
       }
     }).catch(console.error);
   }, []);
 
-  // Transition to next episode (synchronous and robust for screen-off mobile background playback)
-  const transitionToNextEpisode = useCallback(() => {
+  const parseDurationStr = (durStr?: string): number => {
+    if (!durStr) return 0;
+    const parts = String(durStr).split(':').map(Number);
+    if (parts.length === 3) {
+      return (parts[0] * 3600) + (parts[1] * 60) + (parts[2] || 0);
+    }
+    if (parts.length === 2) {
+      return (parts[0] * 60) + (parts[1] || 0);
+    }
+    const parsed = parseInt(durStr, 10);
+    return isNaN(parsed) ? 0 : parsed;
+  };
+
+  // Unified loader & player for manual play, auto-transitions, next/prev track
+  const loadAndPlayEpisode = useCallback((
+    episode: Episode,
+    startOffsetSeconds: number,
+    targetMode: 'radio' | 'archive'
+  ) => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || !episode || !episode.audioUrl) return;
 
-    const episodes = playlistRef.current;
-    if (!episodes || episodes.length === 0) return;
+    const seqId = ++loadSequenceRef.current;
+    autoplayPendingRef.current = true;
+    errorRetriedSeqRef.current = null;
 
-    if (playModeRef.current === 'radio') {
-      // Synchronously compute the on-air episode at this exact second
+    setPlayModeState(targetMode);
+    playModeRef.current = targetMode;
+
+    // Revoke previous blob url if any
+    if (currentObjectUrlRef.current) {
       try {
-        const timeline = computeClientStreamTimeline(episodes);
-        const nextEpisode = timeline.onAir.episode;
-        const offset = Math.max(0, timeline.onAir.currentOffsetSeconds || 0);
+        URL.revokeObjectURL(currentObjectUrlRef.current);
+      } catch {}
+      currentObjectUrlRef.current = null;
+    }
 
-        setCurrentEpisode(nextEpisode);
-        castService.setCurrentEpisode(nextEpisode);
+    const urlToPlay = `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
 
-        audio.src = nextEpisode.audioUrl;
+    setCurrentEpisode(episode);
+    currentEpisodeRef.current = episode;
+    setIsPlaying(true);
+    try {
+      castService.setCurrentEpisode(episode);
+    } catch {}
+
+    const estimatedDur = episode.durationSeconds || parseDurationStr(episode.duration) || 0;
+    setDuration(estimatedDur);
+
+    const safeOffset = (typeof startOffsetSeconds === 'number' && !isNaN(startOffsetSeconds) && isFinite(startOffsetSeconds))
+      ? Math.max(0, startOffsetSeconds)
+      : 0;
+    setCurrentTime(safeOffset);
+
+    let offsetApplied = false;
+
+    const applySeekAndSettings = () => {
+      if (loadSequenceRef.current !== seqId || !audioRef.current) return;
+      const el = audioRef.current;
+
+      if ('preservesPitch' in el) {
+        (el as any).preservesPitch = true;
+      }
+      el.playbackRate = playbackRateRef.current;
+      el.volume = isMutedRef.current ? 0 : volumeRef.current;
+
+      if (!isNaN(el.duration) && isFinite(el.duration) && el.duration > 0) {
+        setDuration(el.duration);
+      }
+
+      if (safeOffset > 0 && !offsetApplied) {
+        offsetApplied = true;
+        const maxSeek = (!isNaN(el.duration) && isFinite(el.duration) && el.duration > 5)
+          ? Math.max(0, el.duration - 3)
+          : safeOffset;
+        const clampedOffset = Math.min(safeOffset, maxSeek);
         try {
-          audio.currentTime = offset;
-        } catch {}
+          el.currentTime = clampedOffset;
+          setCurrentTime(clampedOffset);
+        } catch (e) {
+          console.warn('Deferred seek warning:', e);
+        }
+      }
+    };
+
+    const ensurePlayOnCanPlay = () => {
+      if (loadSequenceRef.current !== seqId || !audioRef.current) return;
+      const el = audioRef.current;
+      applySeekAndSettings();
+
+      if (autoplayPendingRef.current && el.paused) {
         try {
-          const playPromise = audio.play();
-          if (playPromise) {
-            playPromise.catch((err) => {
-              console.warn('Background radio transition playback note:', err);
+          const p = el.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (loadSequenceRef.current === seqId) {
+                autoplayPendingRef.current = false;
+                setIsPlaying(true);
+              }
+            }).catch((err) => {
+              if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError') {
+                autoplayPendingRef.current = false;
+                setIsPlaying(false);
+              }
+              console.warn('Deferred canplay play note:', err);
             });
           }
         } catch (err) {
-          console.warn('audio.play error on transition:', err);
+          console.warn('Deferred canplay sync note:', err);
         }
-
-        updateMediaSession(nextEpisode, true);
-        castService.loadMediaOnCast(nextEpisode, offset, true);
-      } catch (err) {
-        console.error('Failed to compute next radio episode on air:', err);
       }
-    } else {
-      // Archive mode: Advance to next episode in playlist
-      const current = currentEpisodeRef.current;
-      const currentIndex = episodes.findIndex((e) => e.id === current?.id);
-      const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % episodes.length : 0;
-      const nextEpisode = episodes[nextIndex];
+    };
 
-      if (nextEpisode) {
-        setCurrentEpisode(nextEpisode);
-        castService.setCurrentEpisode(nextEpisode);
+    audio.addEventListener('loadedmetadata', applySeekAndSettings, { once: true });
+    audio.addEventListener('canplay', ensurePlayOnCanPlay, { once: true });
 
-        audio.src = nextEpisode.audioUrl;
-        try {
-          audio.currentTime = 0;
-        } catch {}
-        try {
-          const playPromise = audio.play();
-          if (playPromise) {
-            playPromise.catch((err) => {
-              console.warn('Background archive transition playback note:', err);
-            });
+    try {
+      audio.src = urlToPlay;
+      audio.load();
+    } catch (e) {
+      console.warn('Error setting audio src:', e);
+      return;
+    }
+
+    if ('preservesPitch' in audio) {
+      (audio as any).preservesPitch = true;
+    }
+    audio.playbackRate = playbackRateRef.current;
+    audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+
+    // Immediate synchronous play call preserves browser user-gesture / background transition chain
+    try {
+      const p = audio.play();
+      if (p !== undefined && typeof p.then === 'function') {
+        p.then(() => {
+          if (loadSequenceRef.current === seqId) {
+            autoplayPendingRef.current = false;
+            setIsPlaying(true);
           }
-        } catch (err) {
-          console.warn('audio.play error on transition:', err);
-        }
-
-        updateMediaSession(nextEpisode, true);
-        castService.loadMediaOnCast(nextEpisode, 0, true);
+        }).catch((err) => {
+          // If aborted/interrupted during load or seek, canplay handler will retry once buffered
+          if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError') {
+            autoplayPendingRef.current = false;
+            setIsPlaying(false);
+          }
+          console.warn('Audio play start note:', err);
+        });
       }
+    } catch (err) {
+      console.warn('audio.play() synchronous exception caught:', err);
+    }
+
+    // Background offline cache check
+    getOfflineEpisodeBlob(episode.id)
+      .then((offlineBlob) => {
+        if (loadSequenceRef.current === seqId && offlineBlob && currentEpisodeRef.current?.id === episode.id) {
+          const blobUrl = URL.createObjectURL(offlineBlob);
+          currentObjectUrlRef.current = blobUrl;
+        }
+      })
+      .catch(() => {});
+
+    updateMediaSession(episode, true);
+    try {
+      castService.loadMediaOnCast(episode, safeOffset, true);
+    } catch (err) {
+      console.warn('castService.loadMediaOnCast warning:', err);
     }
   }, [updateMediaSession]);
 
+  // Transition to next episode (synchronous and robust for screen-off mobile background playback)
+  const transitionToNextEpisode = useCallback((endedEpisode?: Episode | null) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const previousEp = endedEpisode !== undefined ? endedEpisode : currentEpisodeRef.current;
+
+    const advanceWithEpisodes = (episodes: Episode[]) => {
+      if (!episodes || episodes.length === 0) return;
+
+      if (playModeRef.current === 'radio') {
+        try {
+          const timeline = computeClientStreamTimeline(episodes);
+          let nextEpisode = timeline.onAir.episode;
+          let offset = Math.max(0, timeline.onAir.currentOffsetSeconds || 0);
+
+          // If the MP3 finished before the scheduled slot ended (e.g. shorter actual audio vs RSS duration)
+          // or we are within the final 15s of the scheduled slot, advance cleanly to the upcoming show at 0s
+          if (
+            (previousEp && nextEpisode.id === previousEp.id) ||
+            timeline.onAir.remainingSeconds <= 15
+          ) {
+            const upNextCandidate = timeline.upNext.find(
+              (slot) => slot.episode && slot.episode.id !== previousEp?.id
+            );
+            if (upNextCandidate) {
+              nextEpisode = upNextCandidate.episode;
+              offset = 0;
+            }
+          }
+
+          loadAndPlayEpisode(nextEpisode, offset, 'radio');
+        } catch (err) {
+          console.error('Failed to compute next radio episode on air:', err);
+        }
+      } else {
+        // Archive mode: Advance to next playable episode in playlist starting from 00:00
+        const playable = episodes.filter((e) => Boolean(e.audioUrl));
+        const pool = playable.length > 0 ? playable : episodes;
+        const currentIndex = pool.findIndex((e) => e.id === previousEp?.id);
+        const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % pool.length : 0;
+        const nextEpisode = pool[nextIndex];
+
+        if (nextEpisode) {
+          loadAndPlayEpisode(nextEpisode, 0, 'archive');
+        }
+      }
+    };
+
+    const episodes = playlistRef.current;
+    if (episodes && episodes.length > 0) {
+      advanceWithEpisodes(episodes);
+    } else {
+      getEpisodes()
+        .then(({ episodes: fetched }) => {
+          if (fetched && fetched.length > 0) {
+            playlistRef.current = fetched;
+            setPlaylistState(fetched);
+            advanceWithEpisodes(fetched);
+          }
+        })
+        .catch((err) => console.error('Failed to load episodes for next transition:', err));
+    }
+  }, [loadAndPlayEpisode]);
+
   const playNextEpisode = useCallback(() => {
-    transitionToNextEpisode();
+    transitionToNextEpisode(currentEpisodeRef.current);
   }, [transitionToNextEpisode]);
 
   const playPreviousEpisode = useCallback(() => {
@@ -301,25 +477,11 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const prevEpisode = episodes[prevIndex];
 
     if (prevEpisode) {
-      setCurrentEpisode(prevEpisode);
-      castService.setCurrentEpisode(prevEpisode);
-
-      audio.src = prevEpisode.audioUrl;
-      try {
-        audio.currentTime = 0;
-      } catch {}
-      try {
-        const p = audio.play();
-        if (p) p.catch(console.error);
-      } catch (err) {
-        console.warn('audio.play prev error:', err);
-      }
-
-      updateMediaSession(prevEpisode, true);
-      castService.loadMediaOnCast(prevEpisode, 0, true);
+      loadAndPlayEpisode(prevEpisode, 0, playModeRef.current);
     }
-  }, [updateMediaSession]);
+  }, [loadAndPlayEpisode]);
 
+  transitionToNextEpisodeRef.current = transitionToNextEpisode;
   playNextEpisodeRef.current = playNextEpisode;
   playPreviousEpisodeRef.current = playPreviousEpisode;
 
@@ -383,41 +545,48 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     };
 
-    const handlePause = () => {
-      setIsPlaying(false);
+    const handlePlaying = () => {
+      autoplayPendingRef.current = false;
+      setIsPlaying(true);
       if (currentEpisodeRef.current) {
-        updateMediaSession(currentEpisodeRef.current, false);
-        // Persist resume point immediately on pause
-        if (playModeRef.current === 'archive' && audio.currentTime > 5) {
-          saveEpisodeResumePoint(currentEpisodeRef.current.id, audio.currentTime, audio.duration || 0);
+        updateMediaSession(currentEpisodeRef.current, true);
+      }
+    };
+
+    const handlePause = () => {
+      // Ignore pause events fired at EOF or while resetting src/load() for next episode transition
+      if (!audio.ended && !autoplayPendingRef.current && audio.paused) {
+        setIsPlaying(false);
+        if (currentEpisodeRef.current) {
+          updateMediaSession(currentEpisodeRef.current, false);
+          if (playModeRef.current === 'archive' && audio.currentTime > 5) {
+            saveEpisodeResumePoint(currentEpisodeRef.current.id, audio.currentTime, audio.duration || 0);
+          }
         }
       }
     };
 
     const handleEnded = () => {
-      setIsPlaying(false);
-      if (currentEpisodeRef.current) {
+      const finishedEpisode = currentEpisodeRef.current;
+      if (finishedEpisode) {
         // Clear saved resume point once completed
-        clearEpisodeResumePoint(currentEpisodeRef.current.id);
+        clearEpisodeResumePoint(finishedEpisode.id);
         recordEpisodeCompleted();
 
         // Mark as listened
         setListenedIds((prev) => {
           const next = new Set(prev);
-          if (currentEpisodeRef.current) {
-            next.add(currentEpisodeRef.current.id);
-            try {
-              localStorage.setItem('cb_listened_episodes', JSON.stringify(Array.from(next)));
-            } catch {}
-          }
+          next.add(finishedEpisode.id);
+          try {
+            localStorage.setItem('cb_listened_episodes', JSON.stringify(Array.from(next)));
+          } catch {}
           return next;
         });
       }
 
-      // CRITICAL FIX FOR SCREEN-OFF BACKGROUND TRANSITIONS:
-      // Synchronously load and start next episode immediately inside the native 'ended' event listener.
-      // This ensures mobile browsers (iOS WebKit and Android Chrome) permit continuous background playback.
-      transitionToNextEpisode();
+      // Synchronously load and start next episode immediately inside native 'ended' listener
+      // so mobile browsers (iOS WebKit & Android Chrome) allow continuous background playback
+      transitionToNextEpisodeRef.current(finishedEpisode);
 
       if (onEndedCallbackRef.current) {
         try {
@@ -432,7 +601,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const handleDuck = () => {
       if (preDuckVolumeRef.current === null && audioRef.current) {
         preDuckVolumeRef.current = audioRef.current.volume;
-        // Smoothly duck volume to 25% during system interruptions
         audioRef.current.volume = Math.max(0.05, audioRef.current.volume * 0.25);
       }
     };
@@ -463,36 +631,44 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const handleError = () => {
       const audio = audioRef.current;
       const episode = currentEpisodeRef.current;
+      const seqId = loadSequenceRef.current;
       if (!audio || !episode || !episode.audioUrl) return;
 
       const mediaErr = audio.error;
       console.warn('HTMLAudioElement error event:', mediaErr ? `${mediaErr.code} - ${mediaErr.message}` : 'unknown error');
 
-      // If playing direct CDN stream and it failed (e.g. adblocker, Libsyn CDN glitch, CORS),
-      // transparently recover by switching to the server audio proxy
-      if (!audio.src.includes('/api/audio-proxy')) {
-        console.log(`[AudioContext] Attempting proxy fallback for "${episode.title}"...`);
-        const fallbackUrl = `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
+      // Recover once per load sequence by falling back between proxy and direct CDN URL
+      if (errorRetriedSeqRef.current !== seqId) {
+        errorRetriedSeqRef.current = seqId;
+        const usingProxy = audio.src.includes('/api/audio-proxy');
+        const fallbackUrl = usingProxy
+          ? episode.audioUrl
+          : `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
         const resumePos = audio.currentTime || 0;
-        audio.removeAttribute('crossOrigin');
+        console.log(`[AudioContext] Attempting playback recovery for "${episode.title}" via ${usingProxy ? 'direct CDN' : 'proxy'}...`);
+
+        if (usingProxy) {
+          audio.removeAttribute('crossOrigin');
+        }
+        autoplayPendingRef.current = true;
         audio.src = fallbackUrl;
 
         const onMetadata = () => {
-          if (audioRef.current) {
-            if (resumePos > 0) {
-              try {
-                audioRef.current.currentTime = resumePos;
-              } catch {}
-            }
-            audioRef.current.play().catch((playErr) => {
-              console.warn('[AudioContext] Proxy playback error:', playErr);
-              setIsPlaying(false);
-            });
+          if (loadSequenceRef.current !== seqId || !audioRef.current) return;
+          if (resumePos > 0) {
+            try {
+              audioRef.current.currentTime = resumePos;
+            } catch {}
           }
+          audioRef.current.play().catch((playErr) => {
+            console.warn('[AudioContext] Recovery playback error:', playErr);
+            setIsPlaying(false);
+          });
         };
         audio.addEventListener('loadedmetadata', onMetadata, { once: true });
         audio.load();
       } else {
+        autoplayPendingRef.current = false;
         setIsPlaying(false);
       }
     };
@@ -503,6 +679,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('loadedmetadata', handleLoadedMetadata);
     audio.addEventListener('play', handlePlay);
+    audio.addEventListener('playing', handlePlaying);
     audio.addEventListener('pause', handlePause);
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('error', handleError);
@@ -520,11 +697,12 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
       audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('playing', handlePlaying);
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
     };
-  }, [transitionToNextEpisode, playNextEpisode, playPreviousEpisode, updateMediaSession]);
+  }, []);
 
   const playEpisode = async (episode: Episode, startOffsetSeconds?: number, mode?: 'radio' | 'archive') => {
     if (!audioRef.current || !episode || !episode.audioUrl) {
@@ -550,6 +728,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setCurrentTime(safeOffset);
         castService.syncSeek(safeOffset);
         if (!isPlaying) {
+          autoplayPendingRef.current = true;
           try {
             const p = audioRef.current.play();
             if (p) p.catch((err) => console.warn('Resume play promise note:', err));
@@ -559,11 +738,13 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       } else {
         if (isPlaying) {
+          autoplayPendingRef.current = false;
           try {
             audioRef.current.pause();
             castService.syncPlayPause(false);
           } catch {}
         } else {
+          autoplayPendingRef.current = true;
           try {
             const p = audioRef.current.play();
             if (p) p.catch((err) => console.warn('Toggle play promise note:', err));
@@ -574,44 +755,11 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
 
-    // Revoke previous blob url if any
-    if (currentObjectUrlRef.current) {
-      try {
-        URL.revokeObjectURL(currentObjectUrlRef.current);
-      } catch {}
-      currentObjectUrlRef.current = null;
-    }
-
-    // Direct playback must NOT have crossOrigin set to allow cross-origin CDN media without CORS errors
-    if (!voiceBoostEnabled) {
-      audioRef.current.removeAttribute('crossOrigin');
-    }
-
-    const urlToPlay = voiceBoostEnabled
-      ? `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`
-      : episode.audioUrl;
-
-    setCurrentEpisode(episode);
-    currentEpisodeRef.current = episode;
-
-    try {
-      audioRef.current.src = urlToPlay;
-    } catch (e) {
-      console.warn('Error setting audio src:', e);
-      return;
-    }
-
-    if ('preservesPitch' in audioRef.current) {
-      (audioRef.current as any).preservesPitch = true;
-    }
-    audioRef.current.playbackRate = playbackRate;
-    audioRef.current.volume = isMuted ? 0 : volume;
-
     let targetOffset = (typeof startOffsetSeconds === 'number' && !isNaN(startOffsetSeconds) && isFinite(startOffsetSeconds))
       ? Math.max(0, startOffsetSeconds)
       : 0;
 
-    // Check for saved resume point synchronously from localStorage (instant 0ms, zero lag)
+    // Check for saved resume point synchronously from localStorage
     if (targetOffset === 0 && targetMode === 'archive') {
       const savedResume = getEpisodeResumePointSync(episode.id);
       if (typeof savedResume === 'number' && !isNaN(savedResume) && isFinite(savedResume) && savedResume > 10) {
@@ -619,62 +767,13 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
-    if (targetOffset > 0) {
-      setCurrentTime(targetOffset);
-      const applyOffset = () => {
-        if (audioRef.current) {
-          try {
-            audioRef.current.currentTime = targetOffset;
-            setCurrentTime(targetOffset);
-          } catch (e) {
-            console.warn('Deferred seek warning:', e);
-          }
-        }
-      };
-      audioRef.current.addEventListener('loadedmetadata', applyOffset, { once: true });
-      audioRef.current.addEventListener('canplay', applyOffset, { once: true });
-    } else {
-      try {
-        audioRef.current.currentTime = 0;
-      } catch {}
-      setCurrentTime(0);
-    }
-
-    // Immediate playback start (synchronous in gesture loop for iOS Safari & Android Chrome)
-    try {
-      const p = audioRef.current.play();
-      if (p !== undefined && typeof p.catch === 'function') {
-        p.catch((err) => {
-          console.warn('Audio play auto-start note:', err);
-        });
-      }
-    } catch (err) {
-      console.warn('audio.play() synchronous exception caught:', err);
-    }
-
-    // In background, check if downloaded offline in IndexedDB
-    getOfflineEpisodeBlob(episode.id)
-      .then((offlineBlob) => {
-        if (offlineBlob && currentEpisodeRef.current?.id === episode.id && audioRef.current) {
-          const blobUrl = URL.createObjectURL(offlineBlob);
-          currentObjectUrlRef.current = blobUrl;
-        }
-      })
-      .catch(() => {});
-
-    updateMediaSession(episode, true);
-    try {
-      castService.loadMediaOnCast(episode, targetOffset, true);
-    } catch (err) {
-      console.warn('castService.loadMediaOnCast warning:', err);
-    }
+    loadAndPlayEpisode(episode, targetOffset, targetMode);
   };
 
   const startLiveRadio = useCallback(async () => {
     try {
       setPlayModeState('radio');
       playModeRef.current = 'radio';
-      const { getStreamTimeline } = await import('../services/api');
       const timeline = await getStreamTimeline();
       if (timeline?.onAir?.episode) {
         const offset = Math.max(0, timeline.onAir.currentOffsetSeconds || 0);
@@ -698,6 +797,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     if (isPlaying) {
+      autoplayPendingRef.current = false;
       try {
         audioRef.current.pause();
         castService.syncPlayPause(false);
@@ -705,10 +805,15 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.warn('audio.pause error:', e);
       }
     } else {
+      autoplayPendingRef.current = true;
       try {
         const p = audioRef.current.play();
         if (p !== undefined && typeof p.catch === 'function') {
           p.catch((err) => {
+            if (err?.name === 'NotAllowedError') {
+              autoplayPendingRef.current = false;
+              setIsPlaying(false);
+            }
             console.warn('audio.play toggle error:', err);
           });
         }

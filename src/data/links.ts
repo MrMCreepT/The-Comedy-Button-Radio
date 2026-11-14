@@ -32,7 +32,7 @@ export const OFFICIAL_LINKS: PodcastLink[] = [
     category: 'shop',
     highlight: true,
     badge: 'Official Gear',
-    accentColor: '#f97316', // orange-500
+    accentColor: '#facc15', // arcade yellow
   },
   {
     id: 'apple',
@@ -42,7 +42,7 @@ export const OFFICIAL_LINKS: PodcastLink[] = [
     description: 'Subscribe & review on Apple Podcasts',
     iconName: 'ApplePodcast',
     category: 'stream',
-    accentColor: '#a855f7', // purple-500
+    accentColor: '#ffffff', // crisp white
   },
   {
     id: 'spotify',
@@ -52,7 +52,7 @@ export const OFFICIAL_LINKS: PodcastLink[] = [
     description: 'Stream on Spotify mobile & desktop',
     iconName: 'Spotify',
     category: 'stream',
-    accentColor: '#22c55e', // green-500
+    accentColor: '#facc15', // arcade yellow
   },
   {
     id: 'patreon',
@@ -63,7 +63,7 @@ export const OFFICIAL_LINKS: PodcastLink[] = [
     iconName: 'Patreon',
     category: 'community',
     badge: 'Bonus Audio',
-    accentColor: '#f43f5e', // rose-500
+    accentColor: '#ef4444', // signal red
   },
   {
     id: 'discord',
@@ -73,6 +73,6 @@ export const OFFICIAL_LINKS: PodcastLink[] = [
     description: 'Join the chat, voice channels, and community hangouts',
     iconName: 'Discord',
     category: 'community',
-    accentColor: '#5865f2', // discord blurple
+    accentColor: '#ffffff', // crisp white
   },
 ];

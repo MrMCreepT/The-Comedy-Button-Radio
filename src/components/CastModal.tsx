@@ -158,11 +158,11 @@ export const CastModal: React.FC = () => {
 
               {/* Connected Device Status */}
               {isCasting ? (
-                <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-800/50 mb-4 space-y-3">
+                <div className="p-4 rounded-2xl bg-yellow-950/40 border border-yellow-500/50 mb-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                      <CheckCircle2 className="w-4 h-4 text-yellow-400 shrink-0" />
+                      <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
                         Connected
                       </span>
                     </div>
@@ -201,14 +201,14 @@ export const CastModal: React.FC = () => {
                   className="w-full min-h-[56px] flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-700/70 hover:border-zinc-600 transition-all text-left cursor-pointer group"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-950/60 border border-blue-800/40 text-blue-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-red-950/60 border border-red-800/40 text-red-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
                       <Cast className="w-5 h-5" />
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-1.5">
                         Google Cast / Chromecast
                         {isGoogleCastAvailable && (
-                          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                          <span className="w-2 h-2 rounded-full bg-yellow-400" />
                         )}
                       </h4>
                       <p className="text-xs text-zinc-400">
@@ -227,14 +227,14 @@ export const CastModal: React.FC = () => {
                   className="w-full min-h-[56px] flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-700/70 hover:border-zinc-600 transition-all text-left cursor-pointer group"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-purple-950/60 border border-purple-800/40 text-purple-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 text-white flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
                       <Airplay className="w-5 h-5" />
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-1.5">
                         Apple AirPlay
                         {isAirPlayAvailable && (
-                          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                          <span className="w-2 h-2 rounded-full bg-yellow-400" />
                         )}
                       </h4>
                       <p className="text-xs text-zinc-400">
@@ -289,7 +289,7 @@ export const CastModal: React.FC = () => {
                   <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                     TV / Smart Display Preview (16:9)
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2 py-0.5 rounded">
+                  <span className="text-[10px] font-mono font-bold text-yellow-400 bg-yellow-950/60 border border-yellow-500/50 px-2 py-0.5 rounded">
                     Google Cast Receiver
                   </span>
                 </div>

@@ -189,7 +189,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
 
                 <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-1">
                   <div className="flex items-center gap-2 text-zinc-400">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <CheckCircle2 className="w-4 h-4 text-yellow-400" />
                     <span className="text-xs font-semibold">Episodes Completed</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-black text-white font-mono">
@@ -273,7 +273,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                     <p className="text-[11px] text-zinc-400">Episodes 400+</p>
                   </div>
                   <div className="text-right">
-                    <span className="text-sm font-black text-purple-400 font-mono">
+                    <span className="text-sm font-black text-yellow-400 font-mono">
                       {summary.breakdown.kristin.pct}%
                     </span>
                     <p className="text-[10px] text-zinc-500 font-mono">
@@ -283,7 +283,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                 </div>
                 <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-purple-500 rounded-full transition-all duration-500"
+                    className="h-full bg-yellow-400 rounded-full transition-all duration-500"
                     style={{ width: `${summary.breakdown.kristin.pct}%` }}
                   />
                 </div>
@@ -297,7 +297,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                     <p className="text-[11px] text-zinc-400">Patreon Specials & 24/7 Radio</p>
                   </div>
                   <div className="text-right">
-                    <span className="text-sm font-black text-emerald-400 font-mono">
+                    <span className="text-sm font-black text-zinc-300 font-mono">
                       {summary.breakdown.bonus.pct}%
                     </span>
                     <p className="text-[10px] text-zinc-500 font-mono">
@@ -307,7 +307,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                 </div>
                 <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                    className="h-full bg-zinc-300 rounded-full transition-all duration-500"
                     style={{ width: `${summary.breakdown.bonus.pct}%` }}
                   />
                 </div>
@@ -361,8 +361,8 @@ Tune in 24/7 at The Comedy Button Radio!`;
                   <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden flex">
                     <div className="bg-red-600 h-full" style={{ width: `${summary.breakdown.anthony.pct}%` }} />
                     <div className="bg-amber-500 h-full" style={{ width: `${summary.breakdown.horsemen.pct}%` }} />
-                    <div className="bg-purple-500 h-full" style={{ width: `${summary.breakdown.kristin.pct}%` }} />
-                    <div className="bg-emerald-500 h-full" style={{ width: `${summary.breakdown.bonus.pct}%` }} />
+                    <div className="bg-yellow-400 h-full" style={{ width: `${summary.breakdown.kristin.pct}%` }} />
+                    <div className="bg-zinc-300 h-full" style={{ width: `${summary.breakdown.bonus.pct}%` }} />
                   </div>
                 </div>
 
@@ -379,7 +379,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                 >
                   {copied ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-300" />
+                      <Check className="w-4 h-4 text-yellow-300" />
                       <span>Copied Summary to Clipboard!</span>
                     </>
                   ) : (

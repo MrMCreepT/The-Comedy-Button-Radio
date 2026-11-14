@@ -190,7 +190,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8 select-none relative pb-16">
+    <div className="space-y-6 sm:space-y-8 select-none relative pb-28 sm:pb-32">
       {/* 1. ARCHIVE HEADER ROW (Styled like "REPORTS" in reference) */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -258,9 +258,9 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
         </div>
       </div>
 
-      {/* 2. SEARCH BAR WITH SOUNDWAVE ICON (Matching "Search by name or type" in "REPORTS" reference) */}
+      {/* 2. SEARCH BAR WITH SOUNDWAVE ICON */}
       <div className="space-y-3">
-        <div className="relative flex items-center bg-[#181a20] border border-white/10 rounded-full px-5 py-3 shadow-lg focus-within:border-white/30 transition-all">
+        <div className="relative flex items-center bg-[#141414] border border-white/10 rounded-full px-5 py-3 shadow-lg focus-within:border-white/30 transition-all">
           <Search className="w-4 h-4 text-zinc-400 shrink-0 mr-3" />
           <input
             type="text"
@@ -284,23 +284,23 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
             </button>
           )}
 
-          {/* Equalizer Waveform Sound Bars icon from reference */}
-          <div className="flex items-center gap-0.5 shrink-0 pl-2 border-l border-white/10 text-[#ff6355]">
-            <span className="w-0.5 h-2.5 bg-[#ff6355] rounded-full eq-bar-1" />
-            <span className="w-0.5 h-4 bg-[#ff6355] rounded-full eq-bar-2" />
-            <span className="w-0.5 h-3 bg-[#ff6355] rounded-full eq-bar-3" />
-            <span className="w-0.5 h-5 bg-[#ff6355] rounded-full eq-bar-4" />
+          {/* Equalizer Waveform Sound Bars */}
+          <div className="flex items-center gap-0.5 shrink-0 pl-2 border-l border-white/10 text-[#ef4444]">
+            <span className="w-0.5 h-2.5 bg-[#ef4444] rounded-full eq-bar-1" />
+            <span className="w-0.5 h-4 bg-[#ef4444] rounded-full eq-bar-2" />
+            <span className="w-0.5 h-3 bg-[#ef4444] rounded-full eq-bar-3" />
+            <span className="w-0.5 h-5 bg-[#ef4444] rounded-full eq-bar-4" />
           </div>
         </div>
 
-        {/* Results Count Line (like "101 reports found" in reference) */}
+        {/* Results Count Line */}
         <div className="flex items-center justify-between px-2 text-xs font-mono text-zinc-400">
           <span>{filteredEpisodes.length} episodes found</span>
           {(search || selectedTopic !== 'all' || filterType !== 'all' || selectedEra !== 'all') && (
             <button
               type="button"
               onClick={handleResetAllFilters}
-              className="text-[#ff6355] hover:underline flex items-center gap-1 font-bold cursor-pointer"
+              className="text-[#ef4444] hover:underline flex items-center gap-1 font-bold cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Reset filters</span>
@@ -318,8 +318,8 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
             }}
             className={`px-3.5 py-1.5 rounded-full text-xs font-heading font-black uppercase tracking-tight shrink-0 transition-colors cursor-pointer ${
               selectedTopic === 'all'
-                ? 'bg-white text-zinc-950 shadow-sm'
-                : 'bg-[#181a20] text-zinc-400 hover:text-white border border-white/10'
+                ? 'bg-white text-black shadow-sm'
+                : 'bg-[#141414] text-zinc-400 hover:text-white border border-white/10'
             }`}
           >
             All Topics
@@ -334,8 +334,8 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
               }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-heading font-black uppercase tracking-tight shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
                 selectedTopic === top.id
-                  ? 'bg-[#f4be47] text-zinc-950 shadow-sm'
-                  : 'bg-[#181a20] text-zinc-400 hover:text-white border border-white/10'
+                  ? 'bg-[#facc15] text-black shadow-sm font-bold'
+                  : 'bg-[#141414] text-zinc-400 hover:text-white border border-white/10'
               }`}
             >
               <span>{top.emoji}</span>

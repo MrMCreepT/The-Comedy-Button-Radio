@@ -84,8 +84,8 @@ const HOST_TIMELINE: HostIntro[] = [
     startTime: 6.1,
     endTime: 8.2,
     icon: '💰',
-    color: '#10b981', // Emerald
-    accentBg: 'from-emerald-600/30 via-emerald-950/20 to-transparent',
+    color: '#facc15', // Arcade Yellow
+    accentBg: 'from-yellow-500/30 via-yellow-950/20 to-transparent',
   },
   {
     id: 'max',
@@ -96,8 +96,8 @@ const HOST_TIMELINE: HostIntro[] = [
     startTime: 8.2,
     endTime: 10.4,
     icon: '⚡',
-    color: '#a855f7', // Purple
-    accentBg: 'from-purple-600/30 via-purple-950/20 to-transparent',
+    color: '#ef4444', // Signal Red
+    accentBg: 'from-red-600/30 via-red-950/20 to-transparent',
   },
 ];
 
@@ -529,7 +529,7 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
               <motion.div
                 animate={{ rotate: [35, -35, 35] }}
                 transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
-                className="absolute top-0 right-1/4 w-32 h-[150vh] origin-top bg-gradient-to-b from-red-500/25 via-purple-500/10 to-transparent blur-xl pointer-events-none"
+                className="absolute top-0 right-1/4 w-32 h-[150vh] origin-top bg-gradient-to-b from-red-500/25 via-red-600/10 to-transparent blur-xl pointer-events-none"
               />
             </>
           )}
@@ -538,7 +538,7 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
           <motion.div
             animate={{ rotate: [0, 360] }}
             transition={{ repeat: Infinity, duration: 30, ease: 'linear' }}
-            className="absolute -top-1/2 -left-1/2 w-[200%] h-[200%] opacity-15 bg-[conic-gradient(from_0deg_at_50%_50%,#dc2626_0deg,transparent_60deg,#f59e0b_180deg,transparent_240deg,#a855f7_300deg,transparent_360deg)]"
+            className="absolute -top-1/2 -left-1/2 w-[200%] h-[200%] opacity-15 bg-[conic-gradient(from_0deg_at_50%_50%,#dc2626_0deg,transparent_60deg,#f59e0b_180deg,transparent_240deg,#ef4444_300deg,transparent_360deg)]"
           />
         </div>
 
@@ -572,8 +572,8 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
             >
               {uploadSuccess ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="hidden sm:inline text-emerald-400">Audio Loaded!</span>
+                  <Check className="w-3.5 h-3.5 text-yellow-400" />
+                  <span className="hidden sm:inline text-yellow-400">Audio Loaded!</span>
                 </>
               ) : (
                 <>
@@ -588,8 +588,8 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
           {/* Center Title or Custom File Name */}
           <div className="hidden md:flex items-center gap-2">
             {customAudioName ? (
-              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-600/60 text-emerald-300 text-[11px] font-semibold">
-                <FileAudio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-950/80 border border-yellow-500/60 text-yellow-300 text-[11px] font-semibold">
+                <FileAudio className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
                 <span className="truncate max-w-[220px]">Using: {customAudioName}</span>
                 <button
                   onClick={handleResetDefaultAudio}
@@ -721,7 +721,6 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
                 onClick={togglePlayState}
                 title={isPlaying ? 'Pause Theme' : 'Play Opening Theme'}
                 ariaLabel={isPlaying ? 'Pause Theme' : 'Play Opening Theme'}
-                showGlow={true}
               />
             </motion.div>
 

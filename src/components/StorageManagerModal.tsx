@@ -194,7 +194,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
               {/* Progress bar */}
               <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-red-600 via-amber-500 to-emerald-500 rounded-full transition-all duration-500"
+                  className="h-full bg-gradient-to-r from-red-600 to-yellow-400 rounded-full transition-all duration-500"
                   style={{ width: `${Math.max(2, quota?.percentageUsed || 0)}%` }}
                 />
               </div>
@@ -266,7 +266,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
             {/* Status Toast Notification */}
             {bulkDownloadStatus && (
               <div className="p-2.5 rounded-xl bg-zinc-800/90 border border-zinc-700 text-xs text-zinc-200 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-yellow-400 shrink-0" />
                 <span className="truncate">{bulkDownloadStatus}</span>
               </div>
             )}
@@ -317,7 +317,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                             {ep.title}
                           </h4>
                           <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
-                            <span className="font-mono text-emerald-400 font-medium">
+                            <span className="font-mono text-yellow-400 font-medium">
                               {formatBytes(ep.sizeBytes)}
                             </span>
                             <span>·</span>
