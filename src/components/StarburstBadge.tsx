@@ -5,23 +5,31 @@ interface StarburstBadgeProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg';
   variant?: 'solid' | 'hairline';
+  accent?: 'yellow' | 'pink' | 'white';
 }
 
 /**
- * 16-point Arcade Yellow Starburst Badge for Dark Neo-Brutalist / Y2K aesthetic.
- * Brand palette: Arcade Yellow (#facc15), Signal Red, White, Deep Black (#000000).
+ * 16-point Starburst Badge for Dark Neo-Brutalist / Y2K aesthetic.
+ * Supports Arcade Yellow (Comedy Button), Hot Pink (The X Button), and Crisp White.
  */
 export const StarburstBadge: React.FC<StarburstBadgeProps> = ({
   text = 'LIVE',
   className = '',
   size = 'md',
   variant = 'solid',
+  accent = 'yellow',
 }) => {
   const sizeMap = {
     sm: { w: 46, h: 46, fontSize: 'text-[9px]' },
     md: { w: 60, h: 60, fontSize: 'text-[11px]' },
     lg: { w: 76, h: 76, fontSize: 'text-xs' },
   }[size];
+
+  const accentConfig = {
+    yellow: { fill: '#facc15', textClass: 'text-black' },
+    pink: { fill: '#ec4899', textClass: 'text-white' },
+    white: { fill: '#ffffff', textClass: 'text-black' },
+  }[accent];
 
   // 16-point starburst points centered at 50, 50 with outer radius 49, inner radius 38
   const points =
@@ -40,14 +48,14 @@ export const StarburstBadge: React.FC<StarburstBadgeProps> = ({
       >
         <polygon
           points={points}
-          fill="#facc15"
+          fill={accentConfig.fill}
           stroke="#000000"
           strokeWidth="3.5"
           strokeLinejoin="round"
         />
       </svg>
       <span
-        className={`absolute inset-0 flex items-center justify-center text-center font-heading font-black tracking-tighter text-black uppercase leading-none pointer-events-none ${sizeMap.fontSize} px-1`}
+        className={`absolute inset-0 flex items-center justify-center text-center font-heading font-black tracking-tighter ${accentConfig.textClass} uppercase leading-none pointer-events-none ${sizeMap.fontSize} px-1`}
         style={{ transform: 'rotate(-4deg)' }}
       >
         {text}

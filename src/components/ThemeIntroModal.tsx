@@ -72,8 +72,8 @@ const HOST_TIMELINE: HostIntro[] = [
     startTime: 4.1,
     endTime: 6.1,
     icon: '🌐',
-    color: '#3b82f6', // Blue
-    accentBg: 'from-blue-600/30 via-blue-950/20 to-transparent',
+    color: '#ffffff', // Crisp White
+    accentBg: 'from-white/20 via-neutral-900/20 to-transparent',
   },
   {
     id: 'ryan',
@@ -458,7 +458,7 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
             handleLoadCustomAudioFile(file);
           }
         }}
-        className="fixed inset-0 z-50 bg-[#07090e]/95 backdrop-blur-2xl flex flex-col items-center justify-between p-3 sm:p-6 lg:p-8 select-none overflow-hidden"
+        className="fixed inset-0 z-50 bg-[#0a0a0a]/95 backdrop-blur-2xl flex flex-col items-center justify-between p-3 sm:p-6 lg:p-8 select-none overflow-hidden"
       >
         {/* Hidden Audio Element */}
         <audio

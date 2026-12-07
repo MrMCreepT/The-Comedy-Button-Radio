@@ -1,17 +1,21 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { AudioProvider, useAudio } from './context/AudioContext';
 import { CastProvider, useCast } from './context/CastContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { Episode, PodcastMeta } from './types';
+import { Episode, PodcastMeta, ShowId } from './types';
 import { getPodcastInfo, getEpisodes } from './services/api';
 import { pickTrueRandom } from './utils/trueRandom';
 import { EpisodeArchive } from './components/EpisodeArchive';
 import { RadioStreamStation } from './components/RadioStreamStation';
 import { FullMediaPlayerScreen } from './components/FullMediaPlayerScreen';
 import { BottomNavDock, ActiveTab } from './components/BottomNavDock';
+import { ShowSwitcherBar } from './components/ShowSwitcherBar';
+import { ThemeIntroModal } from './components/ThemeIntroModal';
 import { PWABanner } from './components/PWABanner';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { triggerHaptic } from './utils/haptics';
 
 // Code-split heavy modal dialogues for near-instant cold load
 const EpisodeModal = lazy(() =>
@@ -28,14 +32,15 @@ const CastReceiverScreen = lazy(() =>
 );
 import { StorageManagerModal } from './components/StorageManagerModal';
 
+const SHOW_ORDER: ShowId[] = ['comedy-button', 'x-button'];
+
 function AppContent() {
   const {
     playEpisode,
+    startLiveRadio,
     currentEpisode,
     isPlaying,
     setPlaylist,
-    startLiveRadio,
-    openStatsModal,
     isStatsModalOpen,
     closeStatsModal,
     isCastReceiverOpen,
@@ -46,36 +51,121 @@ function AppContent() {
 
   const { isCastModalOpen } = useCast();
 
-  // Navigation: 'radio' (Explore / Phone 2), 'archive' (Vault), 'player' (Full Player / Phone 3)
+  // Active show station: 'comedy-button' (left) <-> 'x-button' (right)
+  const [activeShow, setActiveShow] = useState<ShowId>('comedy-button');
+  const [swipeDirection, setSwipeDirection] = useState<1 | -1>(1);
+
+  // Navigation: 'radio' (Explore), 'archive' (Vault), 'player' (Full Player)
   const [activeTab, setActiveTab] = useState<ActiveTab>('radio');
-  const [meta, setMeta] = useState<PodcastMeta | null>(null);
-  const [episodes, setEpisodes] = useState<Episode[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+
+  // Opening Theme Intro Modal (shows on startup unless user checked "Don't show again")
+  const [showThemeIntro, setShowThemeIntro] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('cb_skip_theme_intro') !== 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  // Per-show data state so swiping between Comedy Button and X Button is instant
+  const [metaByShow, setMetaByShow] = useState<Record<ShowId, PodcastMeta | null>>({
+    'comedy-button': null,
+    'x-button': null,
+  });
+  const [episodesByShow, setEpisodesByShow] = useState<Record<ShowId, Episode[]>>({
+    'comedy-button': [],
+    'x-button': [],
+  });
+  const [loadingByShow, setLoadingByShow] = useState<Record<ShowId, boolean>>({
+    'comedy-button': true,
+    'x-button': true,
+  });
+  const [errorByShow, setErrorByShow] = useState<Record<ShowId, string | null>>({
+    'comedy-button': null,
+    'x-button': null,
+  });
   const [selectedEpisode, setSelectedEpisode] = useState<Episode | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
+  // Touch swipe tracking (respecting vertical scroll & horizontal carousels)
+  const touchStartRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
+
+  const loadShowData = useCallback(async (showId: ShowId) => {
+    setLoadingByShow((prev) => ({ ...prev, [showId]: true }));
+    setErrorByShow((prev) => ({ ...prev, [showId]: null }));
     try {
       const [metaData, epData] = await Promise.all([
-        getPodcastInfo(),
-        getEpisodes()
+        getPodcastInfo(showId),
+        getEpisodes(undefined, undefined, undefined, undefined, undefined, showId)
       ]);
-      setMeta(metaData);
-      setEpisodes(epData.episodes);
-      setPlaylist(epData.episodes);
+      setMetaByShow((prev) => ({ ...prev, [showId]: metaData }));
+      setEpisodesByShow((prev) => ({ ...prev, [showId]: epData.episodes }));
+      setPlaylist(epData.episodes, showId);
     } catch (err: any) {
-      console.error('Failed to load podcast data:', err);
-      setError(err.message || 'Failed to fetch episode archive from Libsyn');
+      console.error(`Failed to load ${showId} podcast data:`, err);
+      setErrorByShow((prev) => ({
+        ...prev,
+        [showId]: err.message || `Failed to fetch ${showId === 'x-button' ? 'The X Button' : 'The Comedy Button'} feed`,
+      }));
     } finally {
-      setLoading(false);
+      setLoadingByShow((prev) => ({ ...prev, [showId]: false }));
+    }
+  }, [setPlaylist]);
+
+  useEffect(() => {
+    loadShowData('comedy-button');
+    loadShowData('x-button');
+  }, [loadShowData]);
+
+  const switchShow = useCallback((nextShow: ShowId) => {
+    setActiveShow((prev) => {
+      if (prev === nextShow) return prev;
+      const prevIdx = SHOW_ORDER.indexOf(prev);
+      const nextIdx = SHOW_ORDER.indexOf(nextShow);
+      setSwipeDirection(nextIdx > prevIdx ? 1 : -1);
+      return nextShow;
+    });
+  }, []);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (activeTab === 'player' || e.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    const ignored = Boolean(target?.closest('[data-no-swipe="true"], input, select, textarea'));
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      ignored,
+    };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || start.ignored || activeTab === 'player' || e.changedTouches.length === 0) {
+      return;
+    }
+
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+
+    // Require clear horizontal swipe intent (>60px and dominant X axis)
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      if (dx < 0 && activeShow === 'comedy-button') {
+        triggerHaptic(12);
+        switchShow('x-button');
+      } else if (dx > 0 && activeShow === 'x-button') {
+        triggerHaptic(12);
+        switchShow('comedy-button');
+      }
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const meta = metaByShow[activeShow];
+  const episodes = episodesByShow[activeShow];
+  const loading = loadingByShow[activeShow];
+  const error = errorByShow[activeShow];
 
   const handlePlayTrueRandom = () => {
     if (episodes.length === 0) return;
@@ -87,62 +177,87 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col selection:bg-[#facc15] selection:text-black font-sans antialiased relative overflow-x-hidden w-full bg-retro-grid">
-      {/* Main Content Area matching reference design */}
+    <div
+      className="min-h-screen bg-[#0a0a0a] text-white flex flex-col selection:bg-[#facc15] selection:text-black font-sans antialiased relative overflow-x-hidden w-full bg-retro-grid"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Main Content Area */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
-        {error ? (
-          <div className="my-12 p-8 max-w-lg mx-auto rounded-3xl bg-[#141414] border border-white/10 text-center space-y-4 shadow-2xl">
-            <div className="w-14 h-14 rounded-full bg-[#ef4444]/20 text-[#ef4444] flex items-center justify-center mx-auto shadow-md">
-              <AlertCircle className="w-7 h-7 stroke-[2.5]" />
-            </div>
-            <h2 className="font-heading font-black text-xl text-white uppercase tracking-tight">
-              Broadcast Feed Disconnected
-            </h2>
-            <p className="text-xs text-neutral-400 leading-relaxed font-mono">{error}</p>
-            <button
-              onClick={loadData}
-              className="px-5 py-2.5 bg-[#facc15] text-black font-heading font-black text-xs uppercase rounded-full flex items-center gap-2 mx-auto transition-transform duration-75 active:scale-95 cursor-pointer shadow-md hover:bg-[#eab308]"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Retry Fetching Episodes</span>
-            </button>
-          </div>
+        {/* Top 2-Station Switcher Bar (Hidden on full-screen Player view) */}
+        {activeTab !== 'player' && (
+          <ShowSwitcherBar
+            activeShow={activeShow}
+            onSelectShow={switchShow}
+            comedyButtonCount={episodesByShow['comedy-button'].length}
+            xButtonCount={episodesByShow['x-button'].length}
+          />
+        )}
+
+        {activeTab === 'player' ? (
+          <FullMediaPlayerScreen
+            onBack={() => setActiveTab('radio')}
+            onOpenNotes={(ep) => setSelectedEpisode(ep)}
+          />
         ) : (
-          <>
-            {/* Phone 2: Explore / 24/7 Live Broadcast Screen */}
-            {activeTab === 'radio' && (
-              <RadioStreamStation
-                onOpenEpisode={(ep) => setSelectedEpisode(ep)}
-                onOpenPlayer={() => setActiveTab('player')}
-                onOpenSearch={() => setActiveTab('archive')}
-              />
-            )}
-
-            {/* Phone 3: Full Media Player Screen */}
-            {activeTab === 'player' && (
-              <FullMediaPlayerScreen
-                onBack={() => setActiveTab('radio')}
-                onOpenNotes={(ep) => setSelectedEpisode(ep)}
-              />
-            )}
-
-            {/* Episode Archive Vault */}
-            {activeTab === 'archive' && (
-              <EpisodeArchive
-                episodes={episodes}
-                meta={meta}
-                loading={loading}
-                onOpenEpisode={(ep) => setSelectedEpisode(ep)}
-                onPlayTrueRandom={handlePlayTrueRandom}
-              />
-            )}
-          </>
+          <AnimatePresence mode="wait" initial={false} custom={swipeDirection}>
+            <motion.div
+              key={`${activeShow}-${activeTab}`}
+              custom={swipeDirection}
+              initial={{ opacity: 0, x: swipeDirection * 28 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: swipeDirection * -28 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {error ? (
+                <div className="my-12 p-8 max-w-lg mx-auto rounded-3xl bg-[#141414] border border-white/10 text-center space-y-4 shadow-2xl">
+                  <div className="w-14 h-14 rounded-full bg-[#ef4444]/20 text-[#ef4444] flex items-center justify-center mx-auto shadow-md">
+                    <AlertCircle className="w-7 h-7 stroke-[2.5]" />
+                  </div>
+                  <h2 className="font-heading font-black text-xl text-white uppercase tracking-tight">
+                    Broadcast Feed Disconnected
+                  </h2>
+                  <p className="text-xs text-neutral-400 leading-relaxed font-mono">{error}</p>
+                  <button
+                    onClick={() => loadShowData(activeShow)}
+                    className="px-5 py-2.5 bg-[#facc15] text-black font-heading font-black text-xs uppercase rounded-full flex items-center gap-2 mx-auto transition-transform duration-75 active:scale-95 cursor-pointer shadow-md hover:bg-[#eab308]"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Retry Fetching Episodes</span>
+                  </button>
+                </div>
+              ) : activeTab === 'radio' ? (
+                <RadioStreamStation
+                  showId={activeShow}
+                  meta={meta}
+                  episodes={episodes}
+                  onOpenEpisode={(ep) => setSelectedEpisode(ep)}
+                  onOpenPlayer={() => setActiveTab('player')}
+                  onOpenSearch={() => setActiveTab('archive')}
+                  onOpenIntro={() => setShowThemeIntro(true)}
+                />
+              ) : (
+                <EpisodeArchive
+                  showId={activeShow}
+                  episodes={episodes}
+                  meta={meta}
+                  loading={loading}
+                  onOpenEpisode={(ep) => setSelectedEpisode(ep)}
+                  onPlayTrueRandom={handlePlayTrueRandom}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
         )}
       </main>
 
-      {/* Floating Pill Bottom Navigation Dock (Matching Phone 2 in reference) */}
+      {/* Floating Pill Bottom Navigation Dock */}
       <BottomNavDock
         activeTab={activeTab}
+        activeShow={activeShow}
+        isXButtonTrack={Boolean(
+          currentEpisode && (currentEpisode.showId === 'x-button' || currentEpisode.id.startsWith('xb-'))
+        )}
         onSelectTab={(tab) => setActiveTab(tab)}
         onPlayShuffle={handlePlayTrueRandom}
         isPlaying={isPlaying}
@@ -192,6 +307,15 @@ function AppContent() {
         </Suspense>
       )}
 
+      {/* Opening Theme Intro Modal */}
+      <ThemeIntroModal
+        isOpen={showThemeIntro}
+        onClose={() => setShowThemeIntro(false)}
+        onEnterBroadcast={() => {
+          startLiveRadio(activeShow);
+        }}
+      />
+
       {/* Ambient Mobile PWA Install Banner */}
       <PWABanner />
     </div>
@@ -201,7 +325,7 @@ function AppContent() {
 export default function App() {
   return (
     <ErrorBoundary
-      fallbackTitle="The Comedy Button Player"
+      fallbackTitle="The Comedy Button & X Button Player"
       fallbackMessage="An unexpected issue occurred. Click reload to refresh."
     >
       <ThemeProvider>

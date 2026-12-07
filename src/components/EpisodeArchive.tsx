@@ -1,12 +1,9 @@
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Episode, PodcastMeta } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { motion } from 'motion/react';
+import { Episode, PodcastMeta, ShowId } from '../types';
 import { useAudio } from '../context/AudioContext';
-import { formatDate } from '../utils/format';
-import { getArtworkUrl, handleImageError } from '../utils/assets';
 import {
   SHOW_NOTES_TOPICS,
-  POPULAR_GUEST_NAMES,
   episodeMatchesTopic
 } from '../utils/showNotesFilter';
 import { downloadEpisodeForOffline } from '../utils/offlineStorage';
@@ -17,14 +14,13 @@ import {
   Shuffle,
   ChevronDown,
   X,
-  SlidersHorizontal,
-  FileText,
   RotateCcw,
-  Plus
+  Youtube
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 
 interface EpisodeArchiveProps {
+  showId: ShowId;
   episodes: Episode[];
   meta: PodcastMeta | null;
   loading: boolean;
@@ -33,12 +29,14 @@ interface EpisodeArchiveProps {
 }
 
 export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
+  showId,
   episodes,
   meta,
   loading,
   onOpenEpisode,
   onPlayTrueRandom
 }) => {
+  const isXButton = showId === 'x-button';
   const {
     currentEpisode,
     isPlaying,
@@ -94,6 +92,16 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [expandedNotesEpisodeId, setExpandedNotesEpisodeId] = useState<string | null>(null);
   const itemsPerPage = 20;
+
+  useEffect(() => {
+    setSearch('');
+    setSelectedTopic('all');
+    setSelectedGuest('all');
+    setFilterType('all');
+    setSelectedEra('all');
+    setCurrentPage(1);
+    setExpandedNotesEpisodeId(null);
+  }, [showId]);
 
   // Filter & Sort Pipeline
   const filteredEpisodes = useMemo(() => {
@@ -191,36 +199,52 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
 
   return (
     <div className="space-y-6 sm:space-y-8 select-none relative pb-28 sm:pb-32">
-      {/* 1. ARCHIVE HEADER ROW (Styled like "REPORTS" in reference) */}
+      {/* 1. ARCHIVE HEADER ROW */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-heading font-black text-2xl sm:text-4xl uppercase tracking-tight text-white leading-none">
-            EPISODE ARCHIVE
+            {isXButton ? 'THE X BUTTON VAULT' : 'EPISODE ARCHIVE'}
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Complete 560+ show master catalog · 12+ seasons
+            {isXButton
+              ? `${episodes.length} episodes · Video games on anything with an X Button`
+              : `Complete ${episodes.length || 560}+ show master catalog · 12+ seasons`}
           </p>
         </div>
 
-        {/* Dropdown Filters (White pills from reference: all operations ▾, all experience ▾) */}
-        <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto">
-          {/* Era filter */}
-          <div className="relative">
-            <select
-              value={selectedEra}
-              onChange={(e) => {
-                setSelectedEra(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="bg-white hover:bg-zinc-100 text-zinc-950 font-heading font-black text-xs uppercase tracking-tight py-2 px-3.5 pr-8 rounded-full shadow-sm appearance-none cursor-pointer focus:outline-none"
+        {/* Dropdown Filters */}
+        <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto" data-no-swipe="true">
+          {isXButton && (
+            <a
+              href="https://youtube.com/@xbuttonshow"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-[#ec4899] hover:bg-[#db2777] text-white font-heading font-black text-xs uppercase tracking-tight py-2 px-3.5 rounded-full shadow-sm inline-flex items-center gap-1.5 transition-transform active:scale-95"
             >
-              <option value="all">All Eras</option>
-              <option value="anthony">Anthony Era (Ep 1–177)</option>
-              <option value="kristin">Kristin Era (Ep 178–499)</option>
-              <option value="finale">Final Era (Ep 500+)</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-900 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none stroke-[2.5]" />
-          </div>
+              <Youtube className="w-3.5 h-3.5" />
+              <span>@xbuttonshow</span>
+            </a>
+          )}
+
+          {/* Era filter (Comedy Button only) */}
+          {!isXButton && (
+            <div className="relative">
+              <select
+                value={selectedEra}
+                onChange={(e) => {
+                  setSelectedEra(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="bg-white hover:bg-zinc-100 text-zinc-950 font-heading font-black text-xs uppercase tracking-tight py-2 px-3.5 pr-8 rounded-full shadow-sm appearance-none cursor-pointer focus:outline-none"
+              >
+                <option value="all">All Eras</option>
+                <option value="anthony">Anthony Era (Ep 1–177)</option>
+                <option value="kristin">Kristin Era (Ep 178–499)</option>
+                <option value="finale">Final Era (Ep 500+)</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-zinc-900 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none stroke-[2.5]" />
+            </div>
+          )}
 
           {/* Sort filter */}
           <div className="relative">
@@ -251,7 +275,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
               <option value="favorites">Bookmarked</option>
               <option value="downloaded">Downloaded</option>
               <option value="unplayed">Unplayed Only</option>
-              <option value="specials">Bonus Specials</option>
+              {!isXButton && <option value="specials">Bonus Specials</option>}
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-zinc-900 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none stroke-[2.5]" />
           </div>
@@ -285,11 +309,11 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
           )}
 
           {/* Equalizer Waveform Sound Bars */}
-          <div className="flex items-center gap-0.5 shrink-0 pl-2 border-l border-white/10 text-[#ef4444]">
-            <span className="w-0.5 h-2.5 bg-[#ef4444] rounded-full eq-bar-1" />
-            <span className="w-0.5 h-4 bg-[#ef4444] rounded-full eq-bar-2" />
-            <span className="w-0.5 h-3 bg-[#ef4444] rounded-full eq-bar-3" />
-            <span className="w-0.5 h-5 bg-[#ef4444] rounded-full eq-bar-4" />
+          <div className="flex items-center gap-0.5 shrink-0 pl-2 border-l border-white/10">
+            <span className={`w-0.5 h-2.5 rounded-full eq-bar-1 ${isXButton ? 'bg-[#ec4899]' : 'bg-[#ef4444]'}`} />
+            <span className={`w-0.5 h-4 rounded-full eq-bar-2 ${isXButton ? 'bg-[#ec4899]' : 'bg-[#ef4444]'}`} />
+            <span className={`w-0.5 h-3 rounded-full eq-bar-3 ${isXButton ? 'bg-[#ec4899]' : 'bg-[#ef4444]'}`} />
+            <span className={`w-0.5 h-5 rounded-full eq-bar-4 ${isXButton ? 'bg-[#ec4899]' : 'bg-[#ef4444]'}`} />
           </div>
         </div>
 
@@ -300,7 +324,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
             <button
               type="button"
               onClick={handleResetAllFilters}
-              className="text-[#ef4444] hover:underline flex items-center gap-1 font-bold cursor-pointer"
+              className={`${isXButton ? 'text-[#ec4899]' : 'text-[#ef4444]'} hover:underline flex items-center gap-1 font-bold cursor-pointer`}
             >
               <RotateCcw className="w-3 h-3" />
               <span>Reset filters</span>
@@ -309,7 +333,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
         </div>
 
         {/* Quick Topic Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+        <div data-no-swipe="true" className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
           <button
             type="button"
             onClick={() => {
@@ -334,7 +358,9 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
               }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-heading font-black uppercase tracking-tight shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
                 selectedTopic === top.id
-                  ? 'bg-[#facc15] text-black shadow-sm font-bold'
+                  ? isXButton
+                    ? 'bg-[#ec4899] text-white shadow-sm font-bold'
+                    : 'bg-[#facc15] text-black shadow-sm font-bold'
                   : 'bg-[#141414] text-zinc-400 hover:text-white border border-white/10'
               }`}
             >
@@ -424,17 +450,21 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
         />
       )}
 
-      {/* 5. FLOATING CORAL "+" ACTION BUTTON (Matching the circular orange/coral "+" button in reference) */}
+      {/* 5. FLOATING SHUFFLE ACTION BUTTON */}
       {onPlayTrueRandom && (
         <div className="fixed bottom-20 right-6 z-40">
           <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.92 }}
             onClick={() => {
               triggerHaptic(14);
               onPlayTrueRandom();
             }}
-            className="w-14 h-14 rounded-full bg-[#ff6355] text-white shadow-2xl flex items-center justify-center font-bold text-2xl hover:bg-[#fa5344] transition-colors cursor-pointer border-2 border-white/20"
+            className={`w-14 h-14 rounded-full text-white shadow-2xl flex items-center justify-center font-bold text-2xl transition-colors cursor-pointer border-2 border-white/20 ${
+              isXButton
+                ? 'bg-[#ec4899] hover:bg-[#db2777]'
+                : 'bg-[#ef4444] hover:bg-[#dc2626]'
+            }`}
             title="Shuffle & Play True Random Episode"
             aria-label="Play Random Episode"
           >

@@ -1,6 +1,9 @@
+export type ShowId = 'comedy-button' | 'x-button';
+
 export interface Episode {
   id: string;
   guid: string;
+  showId?: ShowId;
   title: string;
   episodeNumber?: number;
   pubDate: string;
@@ -20,9 +23,11 @@ export interface Episode {
 }
 
 export interface PodcastMeta {
+  showId?: ShowId;
   title: string;
   description: string;
   link: string;
+  youtubeUrl?: string;
   imageUrl: string;
   author: string;
   totalEpisodes: number;
@@ -40,6 +45,7 @@ export interface LiveTimelineEpisode {
 }
 
 export interface LiveTimelineStatus {
+  showId?: ShowId;
   serverTime: number;
   syncEpoch: number;
   totalCycleSeconds: number;

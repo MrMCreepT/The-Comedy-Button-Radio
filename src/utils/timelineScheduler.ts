@@ -1,8 +1,11 @@
-import { Episode, LiveTimelineStatus, LiveTimelineEpisode } from '../types';
+import { Episode, LiveTimelineStatus, LiveTimelineEpisode, ShowId } from '../types';
 import { formatSeconds } from './format';
 
 const SYNC_EPOCH_SECONDS = 1704067200; // Jan 1, 2024 00:00:00 UTC
-const SCHEDULE_SEED = 20111027; // Oct 27, 2011
+const SCHEDULE_SEEDS: Record<ShowId, number> = {
+  'comedy-button': 20111027, // Oct 27, 2011
+  'x-button': 20261019, // Oct 19, 2026
+};
 
 function parseDurationSeconds(durationStr: string): number {
   if (!durationStr) return 3600;
@@ -42,18 +45,21 @@ interface MasterScheduleItem {
   endOffset: number;
 }
 
-let cachedSchedule: {
+const cachedSchedules: Partial<Record<ShowId, {
   items: MasterScheduleItem[];
   totalDurationSeconds: number;
-} | null = null;
+  firstId: string;
+}>> = {};
 
-function getOrBuildMasterSchedule(episodes: Episode[]) {
-  if (cachedSchedule && cachedSchedule.items.length === episodes.length) {
-    return cachedSchedule;
+function getOrBuildMasterSchedule(episodes: Episode[], showId: ShowId = 'comedy-button') {
+  const validEpisodes = episodes.filter((e) => Boolean(e.audioUrl));
+  const firstId = validEpisodes[0]?.id || '';
+  const cached = cachedSchedules[showId];
+  if (cached && cached.items.length === validEpisodes.length && cached.firstId === firstId) {
+    return cached;
   }
 
-  const validEpisodes = episodes.filter((e) => Boolean(e.audioUrl));
-  const shuffled = seededShuffle(validEpisodes, SCHEDULE_SEED);
+  const shuffled = seededShuffle(validEpisodes, SCHEDULE_SEEDS[showId] || 20111027);
 
   const items: MasterScheduleItem[] = [];
   let currentOffset = 0;
@@ -69,16 +75,21 @@ function getOrBuildMasterSchedule(episodes: Episode[]) {
     currentOffset += durSec;
   }
 
-  cachedSchedule = {
+  const built = {
     items,
-    totalDurationSeconds: currentOffset
+    totalDurationSeconds: currentOffset,
+    firstId
   };
+  cachedSchedules[showId] = built;
 
-  return cachedSchedule;
+  return built;
 }
 
-export function computeClientStreamTimeline(episodes: Episode[]): LiveTimelineStatus {
-  const schedule = getOrBuildMasterSchedule(episodes);
+export function computeClientStreamTimeline(
+  episodes: Episode[],
+  showId: ShowId = 'comedy-button'
+): LiveTimelineStatus {
+  const schedule = getOrBuildMasterSchedule(episodes, showId);
   const totalCycle = schedule.totalDurationSeconds;
 
   if (totalCycle <= 0 || schedule.items.length === 0) {
@@ -107,10 +118,11 @@ export function computeClientStreamTimeline(episodes: Episode[]): LiveTimelineSt
   const startedAt = (nowSec - currentOffsetSeconds) * 1000;
   const endsAt = (nowSec + remainingSeconds) * 1000;
 
-  // Up Next (12 episodes)
+  // Up Next (up to 12 distinct upcoming slots)
+  const upNextCount = Math.min(12, Math.max(1, schedule.items.length - 1));
   const upNext: LiveTimelineEpisode[] = [];
   let cumulativeStartSec = nowSec + remainingSeconds;
-  for (let step = 1; step <= 12; step++) {
+  for (let step = 1; step <= upNextCount; step++) {
     const nextIdx = (currentIndex + step) % schedule.items.length;
     const nextItem = schedule.items[nextIdx];
     const startMs = cumulativeStartSec * 1000;
@@ -130,10 +142,11 @@ export function computeClientStreamTimeline(episodes: Episode[]): LiveTimelineSt
     cumulativeStartSec += nextItem.durationSeconds;
   }
 
-  // Recently played (4 episodes)
+  // Recently played (up to 4)
+  const justPlayedCount = Math.min(4, Math.max(1, schedule.items.length - 1));
   const justPlayed: LiveTimelineEpisode[] = [];
   let pastSec = nowSec - currentOffsetSeconds;
-  for (let step = 1; step <= 4; step++) {
+  for (let step = 1; step <= justPlayedCount; step++) {
     const prevIdx = (currentIndex - step + schedule.items.length) % schedule.items.length;
     const prevItem = schedule.items[prevIdx];
     const itemEndMs = pastSec * 1000;
@@ -152,6 +165,7 @@ export function computeClientStreamTimeline(episodes: Episode[]): LiveTimelineSt
   }
 
   return {
+    showId,
     serverTime: Date.now(),
     syncEpoch: SYNC_EPOCH_SECONDS,
     totalCycleSeconds: totalCycle,

@@ -7,7 +7,7 @@ interface OscilloscopeWaveformProps {
   duration: number;
   onSeek: (seconds: number) => void;
   isPlaying?: boolean;
-  accentColor?: 'yellow' | 'red';
+  accentColor?: 'yellow' | 'red' | 'pink';
   className?: string;
   isLive?: boolean;
 }
@@ -117,8 +117,14 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
     setHoverTime(ratio * safeDuration);
   };
 
-  const primaryStroke = accentColor === 'red' ? '#ef4444' : '#facc15';
-  const glowColor = accentColor === 'red' ? 'rgba(239,68,68,0.5)' : 'rgba(250,204,21,0.5)';
+  const primaryStroke =
+    accentColor === 'red' ? '#ef4444' : accentColor === 'pink' ? '#ec4899' : '#facc15';
+  const glowColor =
+    accentColor === 'red'
+      ? 'rgba(239,68,68,0.5)'
+      : accentColor === 'pink'
+      ? 'rgba(236,72,153,0.55)'
+      : 'rgba(250,204,21,0.5)';
 
   return (
     <div className={`w-full select-none ${className}`}>
@@ -228,7 +234,13 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
       {/* Scrubber High-Contrast Monospaced Timestamps */}
       <div className="flex items-center justify-between text-xs font-mono font-medium text-neutral-400 px-1 pt-1 tabular-nums">
         <span className="flex items-center gap-1.5 text-white font-bold">
-          {isLive && <span className="w-2 h-2 rounded-full bg-[#ef4444] animate-pulse" />}
+          {isLive && (
+            <span
+              className={`w-2 h-2 rounded-full animate-pulse ${
+                accentColor === 'pink' ? 'bg-[#ec4899]' : 'bg-[#ef4444]'
+              }`}
+            />
+          )}
           {formatSeconds(currentTime)}
         </span>
         <span className="text-neutral-400">

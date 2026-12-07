@@ -97,6 +97,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
   onDownloadOffline,
   onSelectTopic,
 }) => {
+  const isXButtonEp = episode.showId === 'x-button' || episode.id.startsWith('xb-');
   const detectedTopics = getEpisodeDetectedTopics(episode);
   const currentTopicObj = SHOW_NOTES_TOPICS.find((t) => t.id === selectedTopic);
   const queryForSnippet = search.trim() || (selectedTopic !== 'all' && currentTopicObj?.keywords[0]) || '';
@@ -109,7 +110,9 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
       animate={{ opacity: 1, y: 0 }}
       className={`group bg-[#141414] hover:bg-[#1a1a1a] border rounded-2xl p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between gap-3 shadow-md select-none ${
         isCurrent
-          ? 'border-[#ef4444] ring-1 ring-[#ef4444]/40'
+          ? isXButtonEp
+            ? 'border-[#ec4899] ring-1 ring-[#ec4899]/40'
+            : 'border-[#ef4444] ring-1 ring-[#ef4444]/40'
           : 'border-white/10 hover:border-white/20'
       }`}
     >
@@ -136,6 +139,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             >
               <ComedyPlayButton
                 size="sm"
+                variant={isXButtonEp ? 'pink' : 'red'}
                 isPlaying={isEpPlaying}
                 onClick={onPlay}
                 title={isEpPlaying ? 'Pause' : 'Play Episode'}
@@ -148,8 +152,12 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
               {episode.episodeNumber && (
-                <span className="text-[10px] font-mono font-bold uppercase bg-[#ef4444] text-white px-2 py-0.5 rounded-full shadow-sm">
-                  EP #{episode.episodeNumber}
+                <span
+                  className={`text-[10px] font-mono font-bold uppercase text-white px-2 py-0.5 rounded-full shadow-sm ${
+                    isXButtonEp ? 'bg-[#ec4899]' : 'bg-[#ef4444]'
+                  }`}
+                >
+                  {isXButtonEp ? `XB #${episode.episodeNumber}` : `EP #${episode.episodeNumber}`}
                 </span>
               )}
               {episode.isBonus && (
@@ -181,7 +189,11 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             <h3
               onClick={() => onOpenEpisode(episode)}
               className={`font-heading font-black text-base sm:text-lg uppercase tracking-tight truncate cursor-pointer transition-colors leading-tight ${
-                isCurrent ? 'text-[#ef4444]' : 'text-white hover:text-neutral-300'
+                isCurrent
+                  ? isXButtonEp
+                    ? 'text-[#ec4899]'
+                    : 'text-[#ef4444]'
+                  : 'text-white hover:text-neutral-300'
               }`}
               title={episode.title}
             >
@@ -228,7 +240,9 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             onClick={onPlay}
             className={`px-3.5 py-2 rounded-full font-heading font-black text-xs uppercase tracking-tight flex items-center gap-1.5 transition-all cursor-pointer ${
               isCurrent
-                ? 'bg-[#ef4444] text-white shadow-md'
+                ? isXButtonEp
+                  ? 'bg-[#ec4899] text-white shadow-md'
+                  : 'bg-[#ef4444] text-white shadow-md'
                 : 'bg-white/10 hover:bg-white/20 text-white'
             }`}
           >
@@ -242,7 +256,9 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
             onClick={() => onToggleFavorite(episode.id)}
             className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
               favorited
-                ? 'bg-[#ef4444]/20 text-[#ef4444]'
+                ? isXButtonEp
+                  ? 'bg-[#ec4899]/20 text-[#ec4899]'
+                  : 'bg-[#ef4444]/20 text-[#ef4444]'
                 : 'bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white'
             }`}
             title={favorited ? 'Favorited' : 'Bookmark Episode'}

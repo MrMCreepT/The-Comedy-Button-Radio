@@ -189,7 +189,105 @@ async function generateStaticData() {
   console.log(`Generated static dataset successfully: ${metaPath} and ${episodesPath}`);
 }
 
-generateStaticData().catch((err) => {
+const XBUTTON_RSS_URL = "https://anchor.fm/s/11889c538/podcast/rss";
+
+async function generateXButtonStaticData() {
+  console.log("Fetching live X Button RSS feed...");
+  const outputDir = path.join(process.cwd(), "public", "data");
+  const metaPath = path.join(outputDir, "xbutton-info.json");
+  const episodesPath = path.join(outputDir, "xbutton-episodes.json");
+
+  let xmlText = "";
+  try {
+    const res = await fetch(XBUTTON_RSS_URL, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "Accept": "application/rss+xml, application/xml, text/xml"
+      },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) throw new Error(`X Button RSS returned HTTP ${res.status}`);
+    xmlText = await res.text();
+  } catch (err) {
+    if (fs.existsSync(metaPath) && fs.existsSync(episodesPath)) {
+      console.warn("X Button RSS unreachable during build; preserving existing static dataset.", err);
+      return;
+    }
+    console.warn("X Button RSS unreachable and no cached static dataset exists; skipping:", err);
+    return;
+  }
+
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: "@_",
+    cdataPropName: "__cdata"
+  });
+
+  const parsed = parser.parse(xmlText);
+  const channel = parsed.rss?.channel || {};
+  const rawItems = Array.isArray(channel.item) ? channel.item : [channel.item].filter(Boolean);
+  const channelArtwork =
+    (channel["itunes:image"] && channel["itunes:image"]["@_href"]) ||
+    "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/46966494/46966494-1792282561818-4d3cd9cad543d.jpg";
+
+  const episodes = rawItems.map((item: any, index: number) => {
+    const rawTitle = typeof item.title === "object" ? item.title.__cdata || item.title["#text"] || "" : String(item.title || "");
+    const title = rawTitle.trim();
+    const epNumMatch = title.match(/X\s*Button\s*#?0*(\d+)/i) || title.match(/Episode\s*:?\s*(\d+)/i);
+    const episodeNumber = epNumMatch ? parseInt(epNumMatch[1], 10) : undefined;
+    const duration = String(item["itunes:duration"] || "01:00:00");
+    let rawDesc = item["content:encoded"] || item.description || "";
+    if (typeof rawDesc === "object") {
+      rawDesc = rawDesc.__cdata || rawDesc["#text"] || "";
+    }
+    const descriptionHtml = String(rawDesc);
+    const description = descriptionHtml.replace(/<[^>]*>?/gm, " ").replace(/\s+/g, " ").trim();
+    const imageUrl = (item["itunes:image"] && item["itunes:image"]["@_href"]) || channelArtwork;
+    const guid = typeof item.guid === "object" ? item.guid["#text"] || item.guid.__cdata || "" : String(item.guid || `xb-${index}`);
+
+    return {
+      id: `xb-${rawItems.length - index}`,
+      guid,
+      showId: "x-button",
+      title,
+      episodeNumber,
+      pubDate: item.pubDate || "",
+      audioUrl: item.enclosure?.["@_url"] || "",
+      duration,
+      durationSeconds: parseDurationSeconds(duration),
+      description,
+      descriptionHtml,
+      link: item.link || "https://youtube.com/@xbuttonshow",
+      imageUrl,
+      isBonus: false,
+      isSpecial: false,
+      category: "Video Game Podcast",
+      detectedGuests: []
+    };
+  });
+
+  const meta = {
+    showId: "x-button",
+    title: "The X Button",
+    description: "A weekly show from Brian Altano, Max Scoville & Seth Macy about video games of all shapes and sizes on anything with an X Button: console, handheld, PC and BEYOND!",
+    link: "https://podcastaddict.com/podcast/the-x-button-video-game-podcast/7320217",
+    youtubeUrl: "https://youtube.com/@xbuttonshow",
+    imageUrl: channelArtwork,
+    author: "Brian Altano, Max Scoville & Seth Macy",
+    totalEpisodes: episodes.length,
+    lastBuildDate: channel.lastBuildDate || new Date().toISOString(),
+    hosts: ["Brian Altano", "Max Scoville", "Seth Macy"]
+  };
+
+  if (!fs.existsSync(outputDir)) {
+    fs.mkdirSync(outputDir, { recursive: true });
+  }
+  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+  fs.writeFileSync(episodesPath, JSON.stringify({ showId: "x-button", total: episodes.length, episodes }, null, 2));
+  console.log(`Generated X Button static dataset (${episodes.length} episodes): ${metaPath} and ${episodesPath}`);
+}
+
+Promise.all([generateStaticData(), generateXButtonStaticData()]).catch((err) => {
   console.error("Static data generation failed:", err);
   process.exit(1);
 });

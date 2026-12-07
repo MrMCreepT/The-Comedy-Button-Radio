@@ -40,6 +40,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
   const {
     currentEpisode,
     isPlaying,
+    isBuffering,
     currentTime,
     duration,
     playbackRate,
@@ -70,6 +71,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
   }
 
   const favorited = isFavorite(currentEpisode.id);
+  const isXButtonEp = currentEpisode.showId === 'x-button' || currentEpisode.id.startsWith('xb-');
 
   const cycleSpeed = () => {
     triggerHaptic(8);
@@ -96,7 +98,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
         </button>
 
         <span className="text-xs font-mono font-bold tracking-widest uppercase text-neutral-400">
-          {playMode === 'radio' ? '24/7 LIVE BROADCAST' : 'ON DEMAND ARCHIVE'}
+          {isXButtonEp ? 'THE X BUTTON' : 'COMEDY BUTTON'} · {playMode === 'radio' ? 'LIVE' : 'ARCHIVE'}
         </span>
 
         <button
@@ -107,7 +109,9 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           }}
           className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-95 border ${
             favorited
-              ? 'bg-[#ef4444] border-[#ef4444] text-white shadow-[0_0_16px_rgba(239,68,68,0.5)]'
+              ? isXButtonEp
+                ? 'bg-[#ec4899] border-[#ec4899] text-white shadow-[0_0_16px_rgba(236,72,153,0.5)]'
+                : 'bg-[#ef4444] border-[#ef4444] text-white shadow-[0_0_16px_rgba(239,68,68,0.5)]'
               : 'bg-[#141414] border-white/10 text-neutral-400 hover:text-white hover:bg-[#202020]'
           }`}
           title={favorited ? 'Remove Favorite' : 'Save Favorite'}
@@ -131,8 +135,17 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           {/* Starburst Badge anchored on the artwork (Matching "BUSINESS TALKS" in reference Phone 3) */}
           <div className="absolute -top-4 -left-4 z-20">
             <StarburstBadge
-              text={playMode === 'radio' ? 'ON AIR' : `EP #${currentEpisode.episodeNumber || 'TCB'}`}
+              text={
+                playMode === 'radio'
+                  ? 'ON AIR'
+                  : currentEpisode.episodeNumber
+                  ? `${isXButtonEp ? 'XB' : 'EP'} #${currentEpisode.episodeNumber}`
+                  : isXButtonEp
+                  ? 'X BTN'
+                  : 'TCB'
+              }
               size="lg"
+              accent={isXButtonEp ? 'pink' : 'yellow'}
             />
           </div>
         </div>
@@ -145,7 +158,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           duration={duration}
           onSeek={seek}
           isPlaying={isPlaying}
-          accentColor="yellow"
+          accentColor={isXButtonEp ? 'pink' : 'yellow'}
           isLive={playMode === 'radio'}
         />
       </div>
@@ -190,11 +203,12 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           </span>
         </button>
 
-        {/* Massive Solid Play/Pause Circular Button (Signal Red #ef4444 with Stark White Icon) */}
+        {/* Massive Solid Play/Pause Circular Button */}
         <ComedyPlayButton
           size="lg"
-          variant="red"
+          variant={isXButtonEp ? 'pink' : 'red'}
           isPlaying={isPlaying}
+          isBuffering={isBuffering}
           onClick={() => {
             triggerHaptic(14);
             togglePlay();
@@ -249,7 +263,9 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
             <button
               type="button"
               onClick={() => onOpenNotes(currentEpisode)}
-              className="text-xs font-bold text-[#facc15] hover:underline cursor-pointer"
+              className={`text-xs font-bold hover:underline cursor-pointer ${
+                isXButtonEp ? 'text-[#f472b6]' : 'text-[#facc15]'
+              }`}
             >
               Full Notes ↗
             </button>

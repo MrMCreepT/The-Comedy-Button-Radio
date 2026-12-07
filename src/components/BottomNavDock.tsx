@@ -3,10 +3,14 @@ import { motion } from 'motion/react';
 import { Radio, Archive, Shuffle, Disc3, Heart } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 
+import { ShowId } from '../types';
+
 export type ActiveTab = 'radio' | 'archive' | 'player';
 
 interface BottomNavDockProps {
   activeTab: ActiveTab;
+  activeShow?: ShowId;
+  isXButtonTrack?: boolean;
   onSelectTab: (tab: ActiveTab) => void;
   onPlayShuffle: () => void;
   isPlaying: boolean;
@@ -16,17 +20,24 @@ interface BottomNavDockProps {
 
 /**
  * Floating Pill Bottom Navigation Dock
- * Directly matching the floating bottom dock from the reference design.
- * Features round tactile buttons with solid Arcade Yellow active state.
+ * Active pill reflects the current station: Arcade Yellow (#facc15) for Comedy Button,
+ * Hot Pink (#ec4899) for The X Button.
  */
 export const BottomNavDock: React.FC<BottomNavDockProps> = ({
   activeTab,
+  activeShow = 'comedy-button',
+  isXButtonTrack = false,
   onSelectTab,
   onPlayShuffle,
   isPlaying,
   hasTrack,
   className = '',
 }) => {
+  const isXButton = activeShow === 'x-button';
+  const activeTabClasses = isXButton
+    ? 'bg-[#ec4899] text-white shadow-md'
+    : 'bg-[#facc15] text-black shadow-md';
+
   return (
     <nav
       aria-label="Bottom Navigation"
@@ -42,7 +53,7 @@ export const BottomNavDock: React.FC<BottomNavDockProps> = ({
           }}
           className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer ${
             activeTab === 'radio'
-              ? 'bg-[#facc15] text-black shadow-md'
+              ? activeTabClasses
               : 'text-neutral-400 hover:text-white hover:bg-white/5'
           }`}
           title="24/7 Live Radio"
@@ -60,7 +71,7 @@ export const BottomNavDock: React.FC<BottomNavDockProps> = ({
           }}
           className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer ${
             activeTab === 'archive'
-              ? 'bg-[#facc15] text-black shadow-md'
+              ? activeTabClasses
               : 'text-neutral-400 hover:text-white hover:bg-white/5'
           }`}
           title="Episode Archive Vault"
@@ -83,7 +94,7 @@ export const BottomNavDock: React.FC<BottomNavDockProps> = ({
           <Shuffle className="w-5 h-5" />
         </button>
 
-        {/* 4. Full Player View (Phone 3 in reference) */}
+        {/* 4. Full Player View */}
         {hasTrack && (
           <button
             type="button"
@@ -93,7 +104,9 @@ export const BottomNavDock: React.FC<BottomNavDockProps> = ({
             }}
             className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center relative transition-all duration-150 cursor-pointer ${
               activeTab === 'player'
-                ? 'bg-[#ef4444] text-white shadow-md'
+                ? isXButtonTrack
+                  ? 'bg-[#ec4899] text-white shadow-md'
+                  : 'bg-[#ef4444] text-white shadow-md'
                 : 'text-neutral-400 hover:text-white hover:bg-white/5'
             }`}
             title="Now Playing Media Player"
@@ -101,7 +114,11 @@ export const BottomNavDock: React.FC<BottomNavDockProps> = ({
           >
             <Disc3 className={`w-5 h-5 ${isPlaying ? 'animate-spin' : ''}`} style={{ animationDuration: '3s' }} />
             {isPlaying && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#facc15] ring-2 ring-[#141414]" />
+              <span
+                className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 ring-[#141414] ${
+                  isXButtonTrack ? 'bg-[#f472b6]' : 'bg-[#facc15]'
+                }`}
+              />
             )}
           </button>
         )}

@@ -34,10 +34,12 @@ export function useMediaSession({
 
     try {
       const artworkUrl = getArtworkUrl(episode.imageUrl);
+      const isXButton = episode.showId === 'x-button' || episode.id?.startsWith('xb-');
+      const showLabel = isXButton ? 'The X Button' : 'The Comedy Button';
       if (typeof (window as any).MediaMetadata === 'function') {
         navigator.mediaSession.metadata = new (window as any).MediaMetadata({
-          title: episode.title || 'The Comedy Button',
-          artist: 'The Comedy Button',
+          title: episode.title || showLabel,
+          artist: showLabel,
           album: episode.isBonus
             ? 'Bonus Content'
             : episode.episodeNumber

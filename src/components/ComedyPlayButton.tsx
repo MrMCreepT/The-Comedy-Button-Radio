@@ -1,12 +1,13 @@
 import React from 'react';
-import { Play, Pause } from 'lucide-react';
+import { Play, Pause, Loader2 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 
 export interface ComedyPlayButtonProps {
   isPlaying: boolean;
+  isBuffering?: boolean;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   size?: 'sm' | 'md' | 'lg' | 'xl';
-  variant?: 'red' | 'white';
+  variant?: 'red' | 'white' | 'pink';
   disabled?: boolean;
   className?: string;
   title?: string;
@@ -15,11 +16,12 @@ export interface ComedyPlayButtonProps {
 
 /**
  * Dark Neo-Brutalist Tactile Play/Pause Button.
- * Solid circular button filled with Signal Red (#ef4444) or Pure White with stark contrasting icon.
+ * Solid circular button filled with Signal Red (#ef4444), Hot Pink (#ec4899), or Pure White.
  * Features instant active:scale-95 micro-interaction without sluggish CSS curves or skeuomorphic borders.
  */
 export const ComedyPlayButton: React.FC<ComedyPlayButtonProps> = ({
   isPlaying,
+  isBuffering = false,
   onClick,
   size = 'md',
   variant = 'red',
@@ -38,6 +40,8 @@ export const ComedyPlayButton: React.FC<ComedyPlayButtonProps> = ({
   const variantClasses =
     variant === 'white'
       ? 'bg-white text-black hover:bg-neutral-200 active:bg-neutral-300 shadow-[0_4px_16px_rgba(255,255,255,0.2)]'
+      : variant === 'pink'
+      ? 'bg-[#ec4899] text-white hover:bg-[#db2777] active:bg-[#be185d] shadow-[0_4px_20px_rgba(236,72,153,0.45)]'
       : 'bg-[#ef4444] text-white hover:bg-[#dc2626] active:bg-[#b91c1c] shadow-[0_4px_20px_rgba(239,68,68,0.4)]';
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -46,7 +50,7 @@ export const ComedyPlayButton: React.FC<ComedyPlayButtonProps> = ({
     onClick(e);
   };
 
-  const buttonTitle = title || (isPlaying ? 'Pause' : 'Play');
+  const buttonTitle = title || (isPlaying ? (isBuffering ? 'Connecting...' : 'Pause') : 'Play');
   const buttonAriaLabel = ariaLabel || buttonTitle;
 
   return (
@@ -61,7 +65,9 @@ export const ComedyPlayButton: React.FC<ComedyPlayButtonProps> = ({
         sizeConfig.button
       } ${variantClasses} ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
     >
-      {isPlaying ? (
+      {isPlaying && isBuffering ? (
+        <Loader2 className={`${sizeConfig.icon} animate-spin`} />
+      ) : isPlaying ? (
         <Pause className={`${sizeConfig.icon} fill-current`} />
       ) : (
         <Play className={`${sizeConfig.icon} fill-current ml-0.5`} />

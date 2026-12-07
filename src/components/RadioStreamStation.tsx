@@ -1,34 +1,35 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { Episode, LiveTimelineStatus } from '../types';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Episode, LiveTimelineStatus, PodcastMeta, ShowId } from '../types';
 import { useAudio } from '../context/AudioContext';
 import { useCast } from '../context/CastContext';
 import { getStreamTimeline } from '../services/api';
-import { formatSeconds } from '../utils/format';
+import { formatDate, formatSeconds } from '../utils/format';
 import { getArtworkUrl, handleImageError } from '../utils/assets';
 import { triggerHaptic } from '../utils/haptics';
 import { StarburstBadge } from './StarburstBadge';
-import { ComedyPlayButton } from './ComedyPlayButton';
 import {
   Play,
   Pause,
   Clock,
-  Radio,
-  Cast,
   Search,
-  Heart,
-  ChevronRight,
-  Flame,
-  Users
+  Users,
+  Youtube,
+  ExternalLink,
+  Loader2,
+  Music
 } from 'lucide-react';
 
 interface RadioStreamStationProps {
+  showId: ShowId;
+  meta?: PodcastMeta | null;
+  episodes?: Episode[];
   onOpenEpisode?: (episode: Episode) => void;
   onOpenPlayer?: () => void;
   onOpenSearch?: () => void;
+  onOpenIntro?: () => void;
 }
 
-const PODCAST_HOSTS = [
+const COMEDY_BUTTON_HOSTS = [
   { name: 'Brian Altano', handle: '@brianaltano', initial: 'BA', color: '#ef4444' },
   { name: 'Scott Bromley', handle: '@scottbromley', initial: 'SB', color: '#facc15' },
   { name: 'Ryan Scott', handle: '@ryanscott', initial: 'RS', color: '#ffffff' },
@@ -37,52 +38,65 @@ const PODCAST_HOSTS = [
   { name: 'Kristin Van De Yar', handle: '@kristinvandeyar', initial: 'KV', color: '#ffffff' },
 ];
 
+const X_BUTTON_HOSTS = [
+  { name: 'Brian Altano', handle: '@brianaltano', initial: 'BA', color: '#ec4899' },
+  { name: 'Max Scoville', handle: '@maxscoville', initial: 'MS', color: '#f472b6' },
+  { name: 'Seth Macy', handle: '@sethmacy', initial: 'SM', color: '#ffffff' },
+];
+
 /**
  * Explore / Radio View
- * Directly matching Phone 2 in the reference design.
- * Features the signature top title + round search button, featured hero card with
- * starburst badge and circular play button, category tabs, vertical card carousel,
- * and crew avatars row.
+ * Supports both The Comedy Button (Arcade Yellow hero) and The X Button (Hot Pink hero).
  */
 export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
+  showId,
+  meta,
+  episodes = [],
   onOpenEpisode,
   onOpenPlayer,
   onOpenSearch,
+  onOpenIntro,
 }) => {
   const {
     currentEpisode,
     isPlaying,
+    isBuffering,
     playEpisode,
+    preloadEpisode,
     togglePlay,
     setOnEndedCallback,
-    toggleFavorite,
-    isFavorite,
-    playMode,
   } = useAudio();
 
-  const { isCasting, openCastModal } = useCast();
+  const { openCastModal } = useCast();
 
+  const isXButton = showId === 'x-button';
   const [timeline, setTimeline] = useState<LiveTimelineStatus | null>(null);
   const [liveOffsetSeconds, setLiveOffsetSeconds] = useState(0);
   const [liveRemainingSeconds, setLiveRemainingSeconds] = useState(0);
   const [activeCategory, setActiveCategory] = useState<'radio' | 'upcoming' | 'recent'>('radio');
 
-  const loadTimeline = async () => {
+  const loadTimeline = useCallback(async () => {
     try {
-      const data = await getStreamTimeline();
+      const data = await getStreamTimeline(showId);
       setTimeline(data);
       if (data?.onAir) {
         setLiveOffsetSeconds(data.onAir.currentOffsetSeconds);
         setLiveRemainingSeconds(data.onAir.remainingSeconds);
+        // Pre-buffer the live broadcast episode in the background so pressing Play is instant
+        if (data.onAir.episode) {
+          preloadEpisode(data.onAir.episode, data.onAir.currentOffsetSeconds);
+        }
       }
     } catch (err) {
-      console.error('Failed to load timeline:', err);
+      console.error(`Failed to load ${showId} timeline:`, err);
     }
-  };
+  }, [showId, preloadEpisode]);
 
   useEffect(() => {
+    setTimeline(null);
+    setActiveCategory('radio');
     loadTimeline();
-  }, []);
+  }, [loadTimeline]);
 
   useEffect(() => {
     const ticker = setInterval(() => {
@@ -97,7 +111,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
     }, 1000);
 
     return () => clearInterval(ticker);
-  }, []);
+  }, [loadTimeline]);
 
   useEffect(() => {
     setOnEndedCallback(() => {
@@ -106,7 +120,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
     return () => {
       setOnEndedCallback(null);
     };
-  }, [setOnEndedCallback]);
+  }, [setOnEndedCallback, loadTimeline]);
 
   const onAirEpisode = timeline?.onAir?.episode;
   const isPlayingCurrentBroadcast = Boolean(
@@ -129,39 +143,99 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
   };
 
   const upcomingEpisodes = timeline?.upNext || [];
+  const hosts = isXButton ? X_BUTTON_HOSTS : COMEDY_BUTTON_HOSTS;
+  const showTitle = isXButton ? 'The X Button' : 'The Comedy Button';
+  const showSubtitle = isXButton
+    ? `24/7 Video Game Radio · ${meta?.totalEpisodes || episodes.length || 5} Episodes & YouTube Feed`
+    : `24/7 Live Broadcast · ${meta?.totalEpisodes || episodes.length || 560}+ Show Master Vault`;
+  const hostLine = isXButton
+    ? 'Starring Brian Altano, Max Scoville & Seth Macy'
+    : 'Starring Brian Altano, Scott Bromley, Anthony Gallegos, Ryan Scott & Max Scoville';
+
+  const displayedCards = activeCategory === 'recent'
+    ? episodes.slice(0, 6).map((ep, idx) => ({
+        episode: ep,
+        badge: idx === 0 ? 'LATEST' : `RECENT`,
+        timeLabel: ep.pubDate ? formatDate(ep.pubDate) : ep.duration,
+      }))
+    : upcomingEpisodes
+        .slice(0, activeCategory === 'upcoming' ? 6 : 4)
+        .map((slot, idx) => ({
+          episode: slot.episode,
+          badge: idx === 0 ? 'UP NEXT' : `SLOT +${idx + 1}`,
+          timeLabel: slot.formattedAirTime || `In ${Math.round((slot.startsInSeconds || 0) / 60)}m`,
+        }));
 
   return (
     <div className="w-full space-y-7 pb-24 sm:pb-28 select-none">
-      {/* 1. Header Row (Matching Phone 2 in reference: "Explore All The" + Round Search Button) */}
+      {/* 1. Header Row */}
       <div className="flex items-start justify-between gap-4 pt-1">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none uppercase">
-            The Comedy Button
+            {showTitle}
           </h1>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1 font-medium">
-            24/7 Live Broadcast & 560+ Show Master Vault
+            {showSubtitle}
           </p>
         </div>
 
-        {/* Circular Action Button (Matching the green circle Search in reference Phone 2) */}
+        {/* Right Action Buttons */}
         <div className="flex items-center gap-2 shrink-0">
+          {!isXButton && onOpenIntro && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(10);
+                onOpenIntro();
+              }}
+              className="h-12 min-h-[48px] px-3.5 rounded-full bg-[#141414] hover:bg-[#1f1f1f] border border-white/10 text-white inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-tight transition-transform active:scale-95 cursor-pointer shadow-md whitespace-nowrap"
+              title="Play Opening Theme Intro"
+              aria-label="Play Opening Theme Intro"
+            >
+              <Music className="w-4 h-4 text-[#ef4444]" />
+              <span className="hidden sm:inline">Intro</span>
+            </button>
+          )}
+          {isXButton && (
+            <a
+              href="https://youtube.com/@xbuttonshow"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-12 min-h-[48px] px-3.5 rounded-full bg-[#141414] hover:bg-[#1f1f1f] border border-white/10 text-white inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-tight transition-transform active:scale-95 shadow-md whitespace-nowrap"
+              title="Watch The X Button on YouTube"
+              aria-label="Watch The X Button on YouTube"
+            >
+              <Youtube className="w-4 h-4 text-[#ec4899]" />
+              <span className="hidden sm:inline">YouTube</span>
+            </a>
+          )}
           <button
             type="button"
             onClick={() => {
               triggerHaptic(8);
               onOpenSearch ? onOpenSearch() : openCastModal();
             }}
-            className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-[#facc15] hover:bg-[#eab308] text-black flex items-center justify-center transition-transform active:scale-95 cursor-pointer shadow-md"
-            title="Search & Cast"
-            aria-label="Search and Cast"
+            className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center transition-transform active:scale-95 cursor-pointer shadow-md ${
+              isXButton
+                ? 'bg-[#ec4899] hover:bg-[#db2777] text-white'
+                : 'bg-[#facc15] hover:bg-[#eab308] text-black'
+            }`}
+            title="Search Episodes"
+            aria-label="Search Episodes"
           >
             <Search className="w-5 h-5 stroke-[2.5]" />
           </button>
         </div>
       </div>
 
-      {/* 2. Featured Live Hero Card (Matching the prominent green "INVESTMENT" card in Phone 2) */}
-      <div className="relative w-full rounded-3xl bg-[#facc15] text-black p-5 sm:p-7 shadow-[0_12px_40px_rgba(250,204,21,0.25)] overflow-hidden">
+      {/* 2. Featured Live Hero Card */}
+      <div
+        className={`relative w-full rounded-3xl p-5 sm:p-7 overflow-hidden ${
+          isXButton
+            ? 'bg-[#ec4899] text-white shadow-[0_12px_40px_rgba(236,72,153,0.32)]'
+            : 'bg-[#facc15] text-black shadow-[0_12px_40px_rgba(250,204,21,0.25)]'
+        }`}
+      >
         {/* Retro Wireframe Grid pattern inside card */}
         <div className="absolute inset-0 bg-retro-grid opacity-15 pointer-events-none" />
 
@@ -169,19 +243,30 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
           {/* Top row with Starburst Badge */}
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider bg-black text-[#facc15] px-2.5 py-1 rounded-full">
-                24/7 LIVE ON AIR
+              <span
+                className={`inline-block text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider px-2.5 py-1 rounded-full ${
+                  isXButton
+                    ? 'bg-black text-[#f472b6]'
+                    : 'bg-black text-[#facc15]'
+                }`}
+              >
+                {isXButton ? '24/7 X BUTTON RADIO' : '24/7 LIVE ON AIR'}
               </span>
-              <p className="text-xs font-bold text-black/70 font-mono mt-1">
+              <p
+                className={`text-xs font-bold font-mono tabular-nums mt-1 ${
+                  isXButton ? 'text-white/90' : 'text-black/70'
+                }`}
+              >
                 Next rotation in {formatSeconds(liveRemainingSeconds)}
               </p>
             </div>
 
-            {/* 14-point Starburst Badge pinned on card (Phone 2 style) */}
+            {/* 16-point Starburst Badge pinned on card */}
             <div className="shrink-0 -mt-1 -mr-1">
               <StarburstBadge
-                text="LIVE"
+                text={isXButton ? 'X BTN' : 'LIVE'}
                 size="md"
+                accent={isXButton ? 'white' : 'yellow'}
                 className="hover:rotate-12 transition-transform"
               />
             </div>
@@ -191,26 +276,41 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
           <div className="pt-4 flex items-end justify-between gap-4">
             <div
               className="min-w-0 flex-1 cursor-pointer"
-              onClick={() => onOpenPlayer?.()}
+              onClick={() => {
+                if (onAirEpisode && currentEpisode?.id !== onAirEpisode.id) {
+                  handleTuneInLive();
+                }
+                onOpenPlayer?.();
+              }}
             >
-              <h2 className="text-xl sm:text-3xl font-black text-black tracking-tight leading-tight line-clamp-2 uppercase">
+              <h2
+                className={`text-xl sm:text-3xl font-black tracking-tight leading-tight line-clamp-2 uppercase ${
+                  isXButton ? 'text-white' : 'text-black'
+                }`}
+              >
                 {onAirEpisode?.title || 'Synchronizing Broadcast...'}
               </h2>
-              <p className="text-xs sm:text-sm text-black/80 font-bold mt-1 line-clamp-1">
-                Starring Brian Altano, Scott Bromley, Anthony Gallegos, Ryan Scott & Max Scoville
+              <p
+                className={`text-xs sm:text-sm font-bold mt-1 line-clamp-1 ${
+                  isXButton ? 'text-white/90' : 'text-black/80'
+                }`}
+              >
+                {hostLine}
               </p>
             </div>
 
-            {/* Solid Circular Play/Pause Button on Card (Matching Phone 2 black play circle) */}
+            {/* Solid Circular Play/Pause Button on Card */}
             <button
               type="button"
               onClick={handleTuneInLive}
               disabled={!onAirEpisode}
               className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-black text-white hover:bg-neutral-900 flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer shadow-xl"
-              title={isPlayingCurrentBroadcast ? 'Pause live stream' : 'Tune in now'}
-              aria-label={isPlayingCurrentBroadcast ? 'Pause live stream' : 'Tune in now'}
+              title={isPlayingCurrentBroadcast ? (isBuffering ? 'Connecting...' : 'Pause live stream') : 'Tune in now'}
+              aria-label={isPlayingCurrentBroadcast ? (isBuffering ? 'Connecting...' : 'Pause live stream') : 'Tune in now'}
             >
-              {isPlayingCurrentBroadcast ? (
+              {isPlayingCurrentBroadcast && isBuffering ? (
+                <Loader2 className="w-6 h-6 animate-spin" />
+              ) : isPlayingCurrentBroadcast ? (
                 <Pause className="w-6 h-6 fill-current" />
               ) : (
                 <Play className="w-6 h-6 fill-current ml-0.5" />
@@ -220,12 +320,15 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         </div>
       </div>
 
-      {/* 3. Category Filter Tabs (Matching "Recent", "Trending", "News", "Culture" in Phone 2) */}
-      <div className="flex items-center gap-6 border-b border-white/10 pb-3 text-sm font-bold uppercase tracking-wider overflow-x-auto no-scrollbar">
+      {/* 3. Category Filter Tabs */}
+      <div
+        data-no-swipe="true"
+        className="flex items-center gap-6 border-b border-white/10 pb-3 text-sm font-bold uppercase tracking-wider overflow-x-auto no-scrollbar"
+      >
         <button
           type="button"
           onClick={() => setActiveCategory('radio')}
-          className={`pb-1 cursor-pointer transition-colors relative shrink-0 ${
+          className={`pb-1 cursor-pointer transition-colors relative shrink-0 whitespace-nowrap ${
             activeCategory === 'radio'
               ? 'text-white'
               : 'text-neutral-500 hover:text-neutral-300'
@@ -233,14 +336,18 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         >
           <span>Live Radio</span>
           {activeCategory === 'radio' && (
-            <span className="absolute bottom-[-13px] inset-x-0 h-0.5 bg-[#facc15]" />
+            <span
+              className={`absolute bottom-[-13px] inset-x-0 h-0.5 ${
+                isXButton ? 'bg-[#ec4899]' : 'bg-[#facc15]'
+              }`}
+            />
           )}
         </button>
 
         <button
           type="button"
           onClick={() => setActiveCategory('upcoming')}
-          className={`pb-1 cursor-pointer transition-colors relative shrink-0 ${
+          className={`pb-1 cursor-pointer transition-colors relative shrink-0 whitespace-nowrap ${
             activeCategory === 'upcoming'
               ? 'text-white'
               : 'text-neutral-500 hover:text-neutral-300'
@@ -248,14 +355,18 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         >
           <span>Upcoming Queue</span>
           {activeCategory === 'upcoming' && (
-            <span className="absolute bottom-[-13px] inset-x-0 h-0.5 bg-[#facc15]" />
+            <span
+              className={`absolute bottom-[-13px] inset-x-0 h-0.5 ${
+                isXButton ? 'bg-[#ec4899]' : 'bg-[#facc15]'
+              }`}
+            />
           )}
         </button>
 
         <button
           type="button"
           onClick={() => setActiveCategory('recent')}
-          className={`pb-1 cursor-pointer transition-colors relative shrink-0 ${
+          className={`pb-1 cursor-pointer transition-colors relative shrink-0 whitespace-nowrap ${
             activeCategory === 'recent'
               ? 'text-white'
               : 'text-neutral-500 hover:text-neutral-300'
@@ -263,75 +374,101 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         >
           <span>Recent Shows</span>
           {activeCategory === 'recent' && (
-            <span className="absolute bottom-[-13px] inset-x-0 h-0.5 bg-[#facc15]" />
+            <span
+              className={`absolute bottom-[-13px] inset-x-0 h-0.5 ${
+                isXButton ? 'bg-[#ec4899]' : 'bg-[#facc15]'
+              }`}
+            />
           )}
         </button>
       </div>
 
-      {/* 4. Episode Card Carousel / Grid (Matching the dual vertical cards in Phone 2) */}
+      {/* 4. Episode Card Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between text-xs font-mono font-bold uppercase text-neutral-400">
-          <span>{activeCategory === 'upcoming' ? 'Coming Up Next' : 'Broadcast Schedule'}</span>
-          <span className="text-[10px] text-neutral-500">Auto-Rotating</span>
+          <span>
+            {activeCategory === 'upcoming'
+              ? 'Coming Up Next'
+              : activeCategory === 'recent'
+              ? 'Latest Releases'
+              : 'Broadcast Schedule'}
+          </span>
+          <span className="text-[10px] text-neutral-500">
+            {activeCategory === 'recent' ? 'Direct RSS Feed' : 'Auto-Rotating'}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {upcomingEpisodes.slice(0, 4).map((slot, idx) => (
+          {displayedCards.map(({ episode, badge, timeLabel }, idx) => (
             <div
-              key={slot.episode.id}
+              key={`${episode.id}-${idx}`}
               className="group relative rounded-3xl overflow-hidden bg-[#141414] border border-white/10 hover:border-white/20 transition-all shadow-lg flex flex-col justify-between"
             >
               {/* Top Artwork Area */}
               <div className="relative aspect-[4/3] w-full bg-neutral-900 overflow-hidden">
                 <img
-                  src={getArtworkUrl(slot.episode.imageUrl)}
-                  alt={slot.episode.title}
+                  src={getArtworkUrl(episode.imageUrl)}
+                  alt={episode.title}
                   onError={handleImageError}
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
 
-                {/* Slot Timing Pill Badge */}
-                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/10 text-[10px] font-mono font-bold text-white">
-                  <Clock className="w-3 h-3 text-[#facc15]" />
-                  <span>{slot.formattedAirTime || `In ${Math.round((slot.startsInSeconds || 0) / 60)}m`}</span>
+                {/* Slot Timing Badge */}
+                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/10 text-[10px] font-mono tabular-nums font-bold text-white">
+                  <Clock className={`w-3 h-3 ${isXButton ? 'text-[#ec4899]' : 'text-[#facc15]'}`} />
+                  <span>{timeLabel}</span>
                 </div>
 
-                {/* Instant Play/Cue Overlay */}
+                {/* Instant Play Button */}
                 <button
                   type="button"
                   onClick={() => {
                     triggerHaptic(10);
-                    playEpisode(slot.episode, 0, 'archive');
+                    playEpisode(episode, 0, 'archive');
                   }}
-                  className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-[#facc15] text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all active:scale-95 cursor-pointer shadow-lg"
+                  className={`absolute bottom-3 right-3 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all active:scale-95 cursor-pointer shadow-lg ${
+                    isXButton
+                      ? 'bg-[#ec4899] text-white'
+                      : 'bg-[#facc15] text-black'
+                  }`}
                   title="Play this episode now"
+                  aria-label={`Play ${episode.title}`}
                 >
                   <Play className="w-4 h-4 fill-current ml-0.5" />
                 </button>
               </div>
 
-              {/* Bottom Capsule Container (Matching Phone 2 dark pill at card bottom) */}
+              {/* Bottom Container */}
               <div className="p-4 space-y-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="bg-[#facc15] text-black font-bold text-[10px] px-2 py-0.5 rounded-full uppercase">
-                    {idx === 0 ? 'UP NEXT' : `SLOT +${idx + 1}`}
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`font-bold text-[10px] px-2 py-0.5 rounded-full uppercase ${
+                      isXButton
+                        ? 'bg-[#ec4899] text-white'
+                        : 'bg-[#facc15] text-black'
+                    }`}
+                  >
+                    {badge}
                   </span>
-                  {slot.episode.episodeNumber && (
-                    <span className="text-[10px] font-mono text-neutral-400">
-                      EP #{slot.episode.episodeNumber}
+                  {episode.episodeNumber && (
+                    <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                      {isXButton ? `XB #${episode.episodeNumber}` : `EP #${episode.episodeNumber}`}
                     </span>
                   )}
                 </div>
 
                 <h3
-                  onClick={() => onOpenEpisode?.(slot.episode)}
-                  className="text-base font-bold text-white tracking-tight line-clamp-1 group-hover:text-[#facc15] transition-colors cursor-pointer"
+                  onClick={() => onOpenEpisode?.(episode)}
+                  className={`text-base font-bold text-white tracking-tight line-clamp-2 transition-colors cursor-pointer ${
+                    isXButton ? 'group-hover:text-[#f472b6]' : 'group-hover:text-[#facc15]'
+                  }`}
                 >
-                  {slot.episode.title}
+                  {episode.title}
                 </h3>
 
                 <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
-                  {slot.episode.description.replace(/<[^>]*>?/gm, '')}
+                  {episode.description.replace(/<[^>]*>?/gm, '')}
                 </p>
               </div>
             </div>
@@ -339,21 +476,26 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         </div>
       </div>
 
-      {/* 5. Popular Hosts & Friends Row (Matching "Popular Artist" in Phone 2) */}
+      {/* 5. Crew & Hosts Row */}
       <div className="pt-2 space-y-3">
         <div className="flex items-center justify-between text-xs font-mono font-bold uppercase text-neutral-400">
           <span className="flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-[#facc15]" />
-            Podcast Crew & Hosts
+            <Users className={`w-3.5 h-3.5 ${isXButton ? 'text-[#ec4899]' : 'text-[#facc15]'}`} />
+            {isXButton ? 'X Button Crew' : 'Podcast Crew & Hosts'}
           </span>
-          <span className="text-[10px] text-neutral-500">Founders</span>
+          <span className="text-[10px] text-neutral-500">
+            {isXButton ? 'Weekly Video Game Show' : 'Founders'}
+          </span>
         </div>
 
-        <div className="flex items-center gap-4 overflow-x-auto no-scrollbar py-1">
-          {PODCAST_HOSTS.map((host) => (
+        <div
+          data-no-swipe="true"
+          className="flex items-center gap-4 overflow-x-auto no-scrollbar py-1"
+        >
+          {hosts.map((host) => (
             <div
               key={host.name}
-              className="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group"
+              className="flex flex-col items-center gap-1.5 shrink-0 group"
             >
               <div
                 className="w-14 h-14 rounded-full flex items-center justify-center font-black text-sm border-2 transition-transform group-hover:scale-105"
@@ -365,11 +507,29 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
               >
                 {host.initial}
               </div>
-              <span className="text-[11px] font-bold text-neutral-300 group-hover:text-white transition-colors truncate max-w-[70px] text-center">
+              <span className="text-[11px] font-bold text-neutral-300 group-hover:text-white transition-colors truncate max-w-[76px] text-center">
                 {host.name.split(' ')[0]}
               </span>
             </div>
           ))}
+
+          {isXButton && (
+            <a
+              href="https://youtube.com/@xbuttonshow"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
+              title="Open @xbuttonshow on YouTube"
+            >
+              <div className="w-14 h-14 rounded-full flex items-center justify-center bg-[#ec4899] text-white border-2 border-[#ec4899] transition-transform group-hover:scale-105">
+                <Youtube className="w-6 h-6" />
+              </div>
+              <span className="text-[11px] font-bold text-neutral-300 group-hover:text-[#f472b6] transition-colors inline-flex items-center gap-0.5">
+                YouTube
+                <ExternalLink className="w-2.5 h-2.5" />
+              </span>
+            </a>
+          )}
         </div>
       </div>
     </div>
