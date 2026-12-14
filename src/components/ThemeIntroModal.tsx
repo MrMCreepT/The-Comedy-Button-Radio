@@ -11,6 +11,7 @@ import {
   Check
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
+import { isNativeMobileApp } from '../services/rssClient';
 
 export interface ThemeIntroModalProps {
   isOpen: boolean;
@@ -354,6 +355,12 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
       try {
         localStorage.setItem('cb_custom_audio_name', file.name);
       } catch {}
+
+      if (isNativeMobileApp()) {
+        setUploadSuccess(true);
+        setTimeout(() => setUploadSuccess(false), 2500);
+        return;
+      }
 
       const res = await fetch('/api/theme-audio', {
         method: 'POST',

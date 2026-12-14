@@ -1,7 +1,10 @@
 /**
- * IndexedDB storage utility for Offline PWA episode downloads and audio caching.
+ * IndexedDB storage utility for Offline PWA & Capacitor episode downloads and audio caching.
  * Provides resilient, asynchronous audio file caching with download progress monitoring.
  */
+
+import { CapacitorHttp } from '@capacitor/core';
+import { isNativeMobileApp } from '../services/rssClient';
 
 const DB_NAME = 'comedy_button_offline_db';
 const DB_VERSION = 2;
@@ -150,6 +153,17 @@ export async function getOfflineEpisodeBlob(episodeId: string): Promise<Blob | n
   }
 }
 
+function base64ToBlob(base64Data: string, mimeType: string = 'audio/mpeg'): Blob {
+  const clean = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
+  const binaryStr = atob(clean);
+  const len = binaryStr.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
+}
+
 /**
  * Download and cache an episode audio in IndexedDB with real-time percentage progress
  */
@@ -157,52 +171,103 @@ export async function downloadEpisodeForOffline(
   episode: { id: string; guid: string; title: string; audioUrl: string },
   onProgress?: (percent: number) => void
 ): Promise<void> {
-  // Use proxy endpoint if direct CORS is blocked, or fallback directly
   const targetUrl = episode.audioUrl;
-  const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(targetUrl)}`;
+  let blob: Blob | null = null;
 
-  let response: Response;
-  try {
-    // Try proxy first (avoids cross-origin blocking on Libsyn)
-    response = await fetch(proxyUrl);
-    if (!response.ok) {
-      throw new Error(`Proxy status: ${response.status}`);
+  if (isNativeMobileApp()) {
+    // Native iOS/Android: try direct fetch first for streaming progress; if CDN blocks CORS,
+    // use CapacitorHttp natively (no backend proxy required).
+    try {
+      const response = await fetch(targetUrl);
+      if (!response.ok) {
+        throw new Error(`Direct fetch status: ${response.status}`);
+      }
+      const contentLengthHeader = response.headers.get('content-length');
+      const totalBytes = contentLengthHeader ? parseInt(contentLengthHeader, 10) : 0;
+      if (response.body && totalBytes > 0 && onProgress) {
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let receivedBytes = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value);
+            receivedBytes += value.length;
+            onProgress(Math.min(100, Math.round((receivedBytes / totalBytes) * 100)));
+          }
+        }
+        blob = new Blob(chunks, { type: response.headers.get('content-type') || 'audio/mpeg' });
+      } else {
+        if (onProgress) onProgress(50);
+        blob = await response.blob();
+        if (onProgress) onProgress(100);
+      }
+    } catch {
+      if (onProgress) onProgress(25);
+      const nativeRes = await CapacitorHttp.get({
+        url: targetUrl,
+        responseType: 'blob',
+        connectTimeout: 20000,
+        readTimeout: 120000,
+      });
+      if (nativeRes.status < 200 || nativeRes.status >= 300 || typeof nativeRes.data !== 'string') {
+        throw new Error(`Native download failed with status ${nativeRes.status}`);
+      }
+      if (onProgress) onProgress(85);
+      const contentType =
+        nativeRes.headers?.['content-type'] ||
+        nativeRes.headers?.['Content-Type'] ||
+        'audio/mpeg';
+      blob = base64ToBlob(nativeRes.data, contentType);
+      if (onProgress) onProgress(100);
     }
-  } catch {
-    // Fall back to direct audioUrl
-    response = await fetch(targetUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch audio stream: ${response.status}`);
-    }
-  }
+  } else {
+    // Web browser: try proxy first (avoids cross-origin blocking on Libsyn), then direct URL
+    const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(targetUrl)}`;
 
-  const contentLengthHeader = response.headers.get('content-length');
-  const totalBytes = contentLengthHeader ? parseInt(contentLengthHeader, 10) : 0;
-
-  let blob: Blob;
-
-  if (response.body && totalBytes > 0 && onProgress) {
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let receivedBytes = 0;
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        chunks.push(value);
-        receivedBytes += value.length;
-        const progress = Math.min(100, Math.round((receivedBytes / totalBytes) * 100));
-        onProgress(progress);
+    let response: Response;
+    try {
+      response = await fetch(proxyUrl);
+      if (!response.ok) {
+        throw new Error(`Proxy status: ${response.status}`);
+      }
+    } catch {
+      response = await fetch(targetUrl);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch audio stream: ${response.status}`);
       }
     }
 
-    blob = new Blob(chunks, { type: 'audio/mpeg' });
-  } else {
-    // Basic blob fallback
-    if (onProgress) onProgress(50);
-    blob = await response.blob();
-    if (onProgress) onProgress(100);
+    const contentLengthHeader = response.headers.get('content-length');
+    const totalBytes = contentLengthHeader ? parseInt(contentLengthHeader, 10) : 0;
+
+    if (response.body && totalBytes > 0 && onProgress) {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let receivedBytes = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          receivedBytes += value.length;
+          const progress = Math.min(100, Math.round((receivedBytes / totalBytes) * 100));
+          onProgress(progress);
+        }
+      }
+
+      blob = new Blob(chunks, { type: 'audio/mpeg' });
+    } else {
+      if (onProgress) onProgress(50);
+      blob = await response.blob();
+      if (onProgress) onProgress(100);
+    }
+  }
+
+  if (!blob) {
+    throw new Error('Failed to obtain audio data for offline storage');
   }
 
   const db = await getDB();

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useRef, useEffect, useCallb
 import { Episode, ShowId } from '../types';
 import { computeClientStreamTimeline } from '../utils/timelineScheduler';
 import { getEpisodes, getStreamTimeline } from '../services/api';
+import { isNativeMobileApp } from '../services/rssClient';
 import { getArtworkUrl } from '../utils/assets';
 import { castService } from '../services/castService';
 import {
@@ -256,7 +257,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const buildStreamUrl = useCallback((episode: Episode, offsetSeconds: number) => {
-    const baseUrl = voiceBoostEnabledRef.current
+    const useServerProxy = voiceBoostEnabledRef.current && !isNativeMobileApp();
+    const baseUrl = useServerProxy
       ? `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`
       : episode.audioUrl;
     const roundedOffset = Math.floor(Math.max(0, offsetSeconds));
@@ -799,14 +801,17 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // Recover once per load sequence by falling back between proxy and direct CDN URL
       if (errorRetriedSeqRef.current !== seqId) {
         errorRetriedSeqRef.current = seqId;
+        const isNative = isNativeMobileApp();
         const usingProxy = audio.src.includes('/api/audio-proxy');
-        const fallbackUrl = usingProxy
+        const fallbackUrl = isNative
           ? episode.audioUrl
-          : `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
+          : usingProxy
+            ? episode.audioUrl
+            : `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
         const resumePos = audio.currentTime || 0;
-        console.log(`[AudioContext] Attempting playback recovery for "${episode.title}" via ${usingProxy ? 'direct CDN' : 'proxy'}...`);
+        console.log(`[AudioContext] Attempting playback recovery for "${episode.title}" via ${isNative || usingProxy ? 'direct CDN' : 'proxy'}...`);
 
-        if (usingProxy) {
+        if (isNative || usingProxy) {
           audio.removeAttribute('crossOrigin');
         }
         autoplayPendingRef.current = true;

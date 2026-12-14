@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { Episode } from '../types';
 import { audioEffects } from '../utils/audioEffects';
 import { triggerHaptic } from '../utils/haptics';
+import { isNativeMobileApp } from '../services/rssClient';
 
 interface UseAudioEffectsOptions {
   audioRef: React.RefObject<HTMLAudioElement | null>;
@@ -26,7 +27,12 @@ export function useAudioEffects({ audioRef, currentEpisodeRef }: UseAudioEffects
       const wasPlaying = !audio.paused;
 
       if (nextState) {
-        // Voice Boost requires CORS headers, so switch to backend proxy
+        if (isNativeMobileApp()) {
+          // Standalone mobile app has no server proxy; keep direct CDN audio
+          audioEffects.setVoiceBoost(true);
+          return nextState;
+        }
+        // Voice Boost requires CORS headers in web browsers, so switch to backend proxy
         audio.src = `/api/audio-proxy?url=${encodeURIComponent(ep.audioUrl)}`;
         const onLoaded = () => {
           if (audioRef.current) {

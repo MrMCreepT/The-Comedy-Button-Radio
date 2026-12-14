@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { isNativeMobileApp } from './services/rssClient';
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
@@ -12,13 +13,15 @@ if (rootEl) {
   );
 }
 
-// Unregister any active service workers in preview/iframe/dev environments to avoid intercepting dev requests or causing white screens
+// Unregister any active service workers in preview/iframe/dev/Capacitor environments
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  const isPreviewOrIframe = window.self !== window.top ||
+  const isPreviewOrNative =
+    isNativeMobileApp() ||
+    window.self !== window.top ||
     Boolean(import.meta.env?.DEV) ||
     /localhost|127\.0\.0\.1|run\.app|google|aistudio|web\.app|firebaseapp/.test(window.location.hostname);
 
-  if (isPreviewOrIframe) {
+  if (isPreviewOrNative) {
     navigator.serviceWorker.getRegistrations().then((registrations) => {
       for (const registration of registrations) {
         registration.unregister();
