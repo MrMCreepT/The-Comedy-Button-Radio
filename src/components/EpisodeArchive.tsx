@@ -4,20 +4,19 @@ import { Episode, PodcastMeta, ShowId } from '../types';
 import { useAudio } from '../context/AudioContext';
 import {
   SHOW_NOTES_TOPICS,
-  episodeMatchesTopic
+  episodeMatchesTopic,
 } from '../utils/showNotesFilter';
 import { downloadEpisodeForOffline } from '../utils/offlineStorage';
 import { EpisodeCard } from './EpisodeCard';
 import { EpisodePagination } from './EpisodePagination';
 import {
   Search,
-  Shuffle,
   ChevronDown,
   X,
   RotateCcw,
-  Youtube
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
+import { SPRING_TAP } from './MotionPrimitives';
 
 interface EpisodeArchiveProps {
   showId: ShowId;
@@ -31,10 +30,8 @@ interface EpisodeArchiveProps {
 export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   showId,
   episodes,
-  meta,
   loading,
   onOpenEpisode,
-  onPlayTrueRandom
 }) => {
   const isXButton = showId === 'x-button';
   const {
@@ -59,6 +56,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
 
   const [downloadingEpisodes, setDownloadingEpisodes] = useState<Record<string, number>>({});
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [openMenuEpisodeId, setOpenMenuEpisodeId] = useState<string | null>(null);
 
   const handleDownloadOffline = async (ep: Episode) => {
     if (downloadingEpisodes[ep.id] !== undefined) return;
@@ -76,7 +74,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
       await refreshOfflineIds();
     } catch (err: any) {
       console.error('Failed to download episode offline:', err);
-      setDownloadError(`Could not cache offline: ${err.message || 'Network error'}`);
+      setDownloadError(`Could not save offline: ${err.message || 'Network error'}`);
       setTimeout(() => setDownloadError(null), 4000);
     } finally {
       setDownloadingEpisodes((prev) => {
@@ -88,14 +86,12 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   };
 
   const [search, setSearch] = useState('');
-  const [searchScope, setSearchScope] = useState<'all' | 'notes' | 'title'>('all');
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [selectedGuest, setSelectedGuest] = useState<string>('all');
   const [filterType, setFilterType] = useState<'all' | 'unplayed' | 'favorites' | 'downloaded' | 'specials'>('all');
   const [selectedEra, setSelectedEra] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'longest' | 'shortest'>('newest');
   const [currentPage, setCurrentPage] = useState(1);
-  const [expandedNotesEpisodeId, setExpandedNotesEpisodeId] = useState<string | null>(null);
   const itemsPerPage = 20;
 
   useEffect(() => {
@@ -105,8 +101,18 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     setFilterType('all');
     setSelectedEra('all');
     setCurrentPage(1);
-    setExpandedNotesEpisodeId(null);
+    setOpenMenuEpisodeId(null);
   }, [showId]);
+
+  // Close open row menu on Escape
+  useEffect(() => {
+    if (!openMenuEpisodeId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuEpisodeId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openMenuEpisodeId]);
 
   // Filter & Sort Pipeline
   const filteredEpisodes = useMemo(() => {
@@ -119,9 +125,6 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
           ep.title.toLowerCase().includes(q) ||
           (ep.episodeNumber && ep.episodeNumber.toString() === q);
         const notesMatch = (ep.description || '').toLowerCase().includes(q);
-
-        if (searchScope === 'notes') return notesMatch;
-        if (searchScope === 'title') return titleMatch;
         return titleMatch || notesMatch;
       });
     }
@@ -172,7 +175,6 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   }, [
     episodes,
     search,
-    searchScope,
     selectedTopic,
     selectedGuest,
     filterType,
@@ -181,7 +183,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     isListened,
     isFavorite,
     isOfflineSaved,
-    offlineDownloadedIds
+    offlineDownloadedIds,
   ]);
 
   const totalPages = Math.ceil(filteredEpisodes.length / itemsPerPage);
@@ -190,7 +192,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     return filteredEpisodes.slice(start, start + itemsPerPage);
   }, [filteredEpisodes, currentPage, itemsPerPage]);
 
-  // Gently pre-warm the top 2 visible episodes on the current page so tapping Play skips Libsyn's cold-start delay
+  // Gently pre-warm the top 2 visible episodes on the current page
   useEffect(() => {
     if (paginatedEpisodes.length === 0) return;
     const timer = window.setTimeout(() => {
@@ -203,107 +205,61 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     return () => window.clearTimeout(timer);
   }, [paginatedEpisodes, warmEpisode]);
 
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+      selectedTopic !== 'all' ||
+      selectedGuest !== 'all' ||
+      filterType !== 'all' ||
+      selectedEra !== 'all'
+  );
+
   const handleResetAllFilters = () => {
     triggerHaptic(8);
     setSearch('');
-    setSearchScope('all');
     setSelectedTopic('all');
     setSelectedGuest('all');
     setFilterType('all');
     setSelectedEra('all');
     setSortBy('newest');
     setCurrentPage(1);
+    setOpenMenuEpisodeId(null);
   };
 
+  const totalCount = episodes.length || (isXButton ? 0 : 562);
+
   return (
-    <div className="space-y-6 sm:space-y-8 select-none relative pb-36 sm:pb-40">
-      {/* 1. ARCHIVE HEADER ROW */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="font-heading font-black text-2xl sm:text-4xl uppercase tracking-tight text-white leading-none">
-            {isXButton ? 'THE X BUTTON VAULT' : 'EPISODE ARCHIVE'}
-          </h2>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            {isXButton
-              ? `${episodes.length} episodes · Video games on anything with an X Button`
-              : `Complete ${episodes.length || 560}+ show master catalog · 12+ seasons`}
-          </p>
+    <div className="space-y-4 select-none relative pb-4">
+      {/* 1. CLEAN HEADER */}
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-baseline gap-2.5">
+          <h2 className="text-2xl font-bold tracking-tight text-white">Archive</h2>
+          <span className="text-xs text-zinc-500 font-medium tabular-nums">
+            {hasActiveFilters
+              ? `${filteredEpisodes.length} of ${totalCount} episodes`
+              : `${totalCount} episodes`}
+          </span>
         </div>
 
-        {/* Dropdown Filters */}
-        <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto" data-no-swipe="true">
-          {isXButton && (
-            <a
-              href="https://youtube.com/@xbuttonshow"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-[#ec4899] hover:bg-[#db2777] text-white font-heading font-black text-xs uppercase tracking-tight py-2 px-3.5 rounded-full shadow-sm inline-flex items-center gap-1.5 transition-transform active:scale-95"
-            >
-              <Youtube className="w-3.5 h-3.5" />
-              <span>@xbuttonshow</span>
-            </a>
-          )}
-
-          {/* Era filter (Comedy Button only) */}
-          {!isXButton && (
-            <div className="relative">
-              <select
-                value={selectedEra}
-                onChange={(e) => {
-                  setSelectedEra(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="bg-white hover:bg-zinc-100 text-zinc-950 font-heading font-black text-xs uppercase tracking-tight py-2 px-3.5 pr-8 rounded-full shadow-sm appearance-none cursor-pointer focus:outline-none"
-              >
-                <option value="all">All Eras</option>
-                <option value="anthony">Anthony Era (Ep 1–177)</option>
-                <option value="kristin">Kristin Era (Ep 178–499)</option>
-                <option value="finale">Final Era (Ep 500+)</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-zinc-900 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none stroke-[2.5]" />
-            </div>
-          )}
-
-          {/* Sort filter */}
-          <div className="relative">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="bg-white hover:bg-zinc-100 text-zinc-950 font-heading font-black text-xs uppercase tracking-tight py-2 px-3.5 pr-8 rounded-full shadow-sm appearance-none cursor-pointer focus:outline-none"
-            >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-              <option value="longest">Longest Duration</option>
-              <option value="shortest">Shortest Duration</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-900 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none stroke-[2.5]" />
-          </div>
-
-          {/* Type filter */}
-          <div className="relative">
-            <select
-              value={filterType}
-              onChange={(e) => {
-                setFilterType(e.target.value as any);
-                setCurrentPage(1);
-              }}
-              className="bg-white hover:bg-zinc-100 text-zinc-950 font-heading font-black text-xs uppercase tracking-tight py-2 px-3.5 pr-8 rounded-full shadow-sm appearance-none cursor-pointer focus:outline-none"
-            >
-              <option value="all">All Shows</option>
-              <option value="favorites">Bookmarked</option>
-              <option value="downloaded">Downloaded</option>
-              <option value="unplayed">Unplayed Only</option>
-              {!isXButton && <option value="specials">Bonus Specials</option>}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-900 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none stroke-[2.5]" />
-          </div>
-        </div>
+        {hasActiveFilters && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_TAP}
+            onClick={handleResetAllFilters}
+            className={`${
+              isXButton ? 'text-[#EC4899]' : 'text-[#FACC15]'
+            } text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer`}
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Reset</span>
+          </motion.button>
+        )}
       </div>
 
-      {/* 2. SEARCH BAR WITH SOUNDWAVE ICON */}
+      {/* 2. SEARCH BAR DIRECTLY BENEATH HEADER */}
       <div className="space-y-3">
-        <div className="relative flex items-center bg-[#141414] border border-white/10 rounded-full px-5 py-3 shadow-lg focus-within:border-white/30 transition-all">
-          <Search className="w-4 h-4 text-zinc-400 shrink-0 mr-3" />
+        <div className="relative flex items-center bg-[#141416] border border-[#242426] rounded-xl px-3.5 py-2.5 focus-within:border-white/25 transition-colors">
+          <Search className="w-4 h-4 text-zinc-500 shrink-0 mr-2.5" />
           <input
             type="text"
             value={search}
@@ -311,95 +267,161 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search by episode title, show notes, or jokes..."
-            className="w-full bg-transparent text-sm sm:text-base text-white placeholder-zinc-500 font-sans focus:outline-none"
+            placeholder="Search episodes or show notes..."
+            className="w-full bg-transparent text-sm text-white placeholder-zinc-500 font-sans focus:outline-none"
           />
-
           {search && (
             <button
               type="button"
-              onClick={() => setSearch('')}
-              className="p-1 text-zinc-400 hover:text-white mr-2"
+              onClick={() => {
+                setSearch('');
+                setCurrentPage(1);
+              }}
+              className="p-1 text-zinc-400 hover:text-white cursor-pointer shrink-0"
               title="Clear search"
+              aria-label="Clear search"
             >
               <X className="w-4 h-4" />
             </button>
           )}
+        </div>
 
-          {/* Equalizer Waveform Sound Bars */}
-          <div className="flex items-center gap-0.5 shrink-0 pl-2 border-l border-white/10">
-            <span className={`w-0.5 h-2.5 rounded-full eq-bar-1 ${isXButton ? 'bg-[#ec4899]' : 'bg-[#ef4444]'}`} />
-            <span className={`w-0.5 h-4 rounded-full eq-bar-2 ${isXButton ? 'bg-[#ec4899]' : 'bg-[#ef4444]'}`} />
-            <span className={`w-0.5 h-3 rounded-full eq-bar-3 ${isXButton ? 'bg-[#ec4899]' : 'bg-[#ef4444]'}`} />
-            <span className={`w-0.5 h-5 rounded-full eq-bar-4 ${isXButton ? 'bg-[#ec4899]' : 'bg-[#ef4444]'}`} />
+        {/* 3. COMPACT HORIZONTAL DARK SURFACE CONTROLS */}
+        <div
+          data-no-swipe="true"
+          className="flex items-center gap-2 overflow-x-auto no-scrollbar"
+        >
+          {/* Era Filter (Comedy Button only) */}
+          {!isXButton && (
+            <div className="relative shrink-0">
+              <select
+                value={selectedEra}
+                onChange={(e) => {
+                  setSelectedEra(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter by era"
+                className="bg-[#141416] hover:bg-[#19191C] text-white border border-[#242426] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
+              >
+                <option value="all" className="bg-[#141416] text-white">All Eras</option>
+                <option value="anthony" className="bg-[#141416] text-white">Anthony Era (1–177)</option>
+                <option value="kristin" className="bg-[#141416] text-white">Kristin Era (178–499)</option>
+                <option value="finale" className="bg-[#141416] text-white">Final Era (500+)</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          )}
+
+          {/* Sort Filter */}
+          <div className="relative shrink-0">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              aria-label="Sort episodes"
+              className="bg-[#141416] hover:bg-[#19191C] text-white border border-[#242426] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
+            >
+              <option value="newest" className="bg-[#141416] text-white">Newest First</option>
+              <option value="oldest" className="bg-[#141416] text-white">Oldest First</option>
+              <option value="longest" className="bg-[#141416] text-white">Longest First</option>
+              <option value="shortest" className="bg-[#141416] text-white">Shortest First</option>
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+
+          {/* Status Filter */}
+          <div className="relative shrink-0">
+            <select
+              value={filterType}
+              onChange={(e) => {
+                setFilterType(e.target.value as any);
+                setCurrentPage(1);
+              }}
+              aria-label="Filter by status"
+              className="bg-[#141416] hover:bg-[#19191C] text-white border border-[#242426] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
+            >
+              <option value="all" className="bg-[#141416] text-white">Filter: All</option>
+              <option value="unplayed" className="bg-[#141416] text-white">Unplayed</option>
+              <option value="favorites" className="bg-[#141416] text-white">Favourites</option>
+              <option value="downloaded" className="bg-[#141416] text-white">Downloaded</option>
+              {!isXButton && (
+                <option value="specials" className="bg-[#141416] text-white">Specials</option>
+              )}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
 
-        {/* Results Count Line */}
-        <div className="flex items-center justify-between px-2 text-xs font-mono text-zinc-400">
-          <span>{filteredEpisodes.length} episodes found</span>
-          {(search || selectedTopic !== 'all' || filterType !== 'all' || selectedEra !== 'all') && (
-            <button
-              type="button"
-              onClick={handleResetAllFilters}
-              className={`${isXButton ? 'text-[#ec4899]' : 'text-[#ef4444]'} hover:underline flex items-center gap-1 font-bold cursor-pointer`}
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset filters</span>
-            </button>
-          )}
-        </div>
-
-        {/* Quick Topic Chips */}
-        <div data-no-swipe="true" className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-          <button
+        {/* 4. EMOJI-FREE TOPIC CHIPS */}
+        <div
+          data-no-swipe="true"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+        >
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_TAP}
             onClick={() => {
+              triggerHaptic(6);
               setSelectedTopic('all');
               setCurrentPage(1);
             }}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-heading font-black uppercase tracking-tight shrink-0 transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors cursor-pointer border ${
               selectedTopic === 'all'
-                ? 'bg-white text-black shadow-sm'
-                : 'bg-[#141414] text-zinc-400 hover:text-white border border-white/10'
+                ? isXButton
+                  ? 'bg-[#EC4899] text-white border-[#EC4899]'
+                  : 'bg-[#FACC15] text-black border-[#FACC15]'
+                : 'bg-[#141416] text-zinc-400 hover:text-white border-[#242426]'
             }`}
           >
             All Topics
-          </button>
-          {SHOW_NOTES_TOPICS.slice(0, 8).map((top) => (
-            <button
-              type="button"
-              key={top.id}
-              onClick={() => {
-                setSelectedTopic(top.id);
-                setCurrentPage(1);
-              }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-heading font-black uppercase tracking-tight shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                selectedTopic === top.id
-                  ? isXButton
-                    ? 'bg-[#ec4899] text-white shadow-sm font-bold'
-                    : 'bg-[#facc15] text-black shadow-sm font-bold'
-                  : 'bg-[#141414] text-zinc-400 hover:text-white border border-white/10'
-              }`}
-            >
-              <span>{top.emoji}</span>
-              <span>{top.shortLabel}</span>
-            </button>
-          ))}
+          </motion.button>
+          {SHOW_NOTES_TOPICS.slice(0, 8).map((top) => {
+            const isSelected = selectedTopic === top.id;
+            return (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                transition={SPRING_TAP}
+                key={top.id}
+                onClick={() => {
+                  triggerHaptic(6);
+                  setSelectedTopic(top.id);
+                  setCurrentPage(1);
+                }}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors cursor-pointer border ${
+                  isSelected
+                    ? isXButton
+                      ? 'bg-[#EC4899] text-white border-[#EC4899]'
+                      : 'bg-[#FACC15] text-black border-[#FACC15]'
+                    : 'bg-[#141416] text-zinc-400 hover:text-white border-[#242426]'
+                }`}
+              >
+                {top.shortLabel}
+              </motion.button>
+            );
+          })}
         </div>
       </div>
 
-      {/* 3. EPISODE LIST (Cards styled like "PRIME COST REPORT" in reference) */}
-      <div className="space-y-3.5">
-        {loading ? (
-          <div className="p-12 text-center text-zinc-400 font-heading font-black text-sm uppercase">
-            Loading episode master vault...
-          </div>
-        ) : paginatedEpisodes.length > 0 ? (
-          paginatedEpisodes.map((episode) => {
+      {downloadError && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#242426] text-xs text-zinc-300">
+          {downloadError}
+        </div>
+      )}
+
+      {/* 5. FLAT HAIRLINE-DIVIDED EPISODE LIST */}
+      {loading ? (
+        <div className="rounded-2xl bg-[#141416] border border-[#242426] p-12 text-center text-zinc-400 text-sm">
+          Loading episodes...
+        </div>
+      ) : paginatedEpisodes.length > 0 ? (
+        <div className="rounded-2xl bg-[#141416] border border-[#242426] divide-y divide-[#242426]">
+          {paginatedEpisodes.map((episode, idx) => {
             const isCurrent = currentEpisode?.id === episode.id;
             const isEpPlaying = isCurrent && isPlaying;
             const isEpBuffering = isCurrent && isBuffering;
+            const isLastRows = idx >= paginatedEpisodes.length - 3 && paginatedEpisodes.length > 3;
+
             return (
               <EpisodeCard
                 key={episode.id}
@@ -409,13 +431,20 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
                 isEpBuffering={isEpBuffering}
                 favorited={isFavorite(episode.id)}
                 listened={isListened(episode.id)}
-                isNotesExpanded={expandedNotesEpisodeId === episode.id}
                 isOffline={isOfflineSaved(episode.id)}
                 isDownloading={downloadingEpisodes[episode.id] !== undefined}
                 downloadProgress={downloadingEpisodes[episode.id] || 0}
                 isQueued={isInQueue(episode.id)}
                 selectedTopic={selectedTopic}
                 search={search}
+                isFirst={idx === 0}
+                isLast={idx === paginatedEpisodes.length - 1}
+                isMenuOpen={openMenuEpisodeId === episode.id}
+                openMenuUpward={isLastRows}
+                onToggleMenu={() =>
+                  setOpenMenuEpisodeId((prev) => (prev === episode.id ? null : episode.id))
+                }
+                onCloseMenu={() => setOpenMenuEpisodeId(null)}
                 onWarmEpisode={(ep) => warmEpisode(ep, 0, 'auto')}
                 onToggleQueue={(ep) => {
                   if (isInQueue(ep.id)) {
@@ -424,6 +453,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
                     addToQueue(ep);
                   }
                 }}
+                onToggleListened={toggleListened}
                 onPlay={() => {
                   triggerHaptic(10);
                   if (isCurrent) {
@@ -434,72 +464,43 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
                 }}
                 onOpenEpisode={onOpenEpisode}
                 onToggleFavorite={toggleFavorite}
-                onToggleNotes={(id) => {
-                  triggerHaptic(6);
-                  setExpandedNotesEpisodeId(expandedNotesEpisodeId === id ? null : id);
-                }}
                 onDownloadOffline={handleDownloadOffline}
-                onSelectTopic={(t) => {
-                  setSelectedTopic(t);
-                  setCurrentPage(1);
-                }}
-                onSelectGuest={(g) => {
-                  setSelectedGuest(g);
-                  setCurrentPage(1);
-                }}
               />
             );
-          })
-        ) : (
-          <div className="bg-[#181a20] border border-white/10 rounded-[28px] p-8 text-center text-zinc-400">
-            <p className="font-heading font-black text-base uppercase text-white mb-1">
-              No matching episodes found
-            </p>
-            <p className="text-xs">Try searching for other words or reset your filters.</p>
-            <button
-              type="button"
-              onClick={handleResetAllFilters}
-              className="mt-4 px-4 py-2 bg-white text-zinc-950 font-heading font-black text-xs uppercase rounded-full shadow-md hover:bg-zinc-100 transition-colors cursor-pointer"
-            >
-              Reset All Filters
-            </button>
-          </div>
-        )}
-      </div>
+          })}
+        </div>
+      ) : (
+        <div className="bg-[#141416] border border-[#242426] rounded-2xl p-8 text-center text-zinc-400">
+          <p className="text-sm font-semibold text-white mb-1">No matching episodes</p>
+          <p className="text-xs text-zinc-400">
+            Try another search term or reset your filters.
+          </p>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_TAP}
+            onClick={handleResetAllFilters}
+            className={`mt-4 px-4 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer ${
+              isXButton ? 'bg-[#EC4899] text-white' : 'bg-[#FACC15] text-black'
+            }`}
+          >
+            Reset Filters
+          </motion.button>
+        </div>
+      )}
 
-      {/* 4. PAGINATION */}
+      {/* 6. PAGINATION */}
       {totalPages > 1 && (
         <EpisodePagination
           currentPage={currentPage}
           totalPages={totalPages}
+          isXButton={isXButton}
           onPageChange={(page) => {
             setCurrentPage(page);
+            setOpenMenuEpisodeId(null);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
-      )}
-
-      {/* 5. FLOATING SHUFFLE ACTION BUTTON */}
-      {onPlayTrueRandom && (
-        <div className="fixed bottom-20 right-6 z-40">
-          <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-            onClick={() => {
-              triggerHaptic(14);
-              onPlayTrueRandom();
-            }}
-            className={`w-14 h-14 rounded-full text-white shadow-2xl flex items-center justify-center font-bold text-2xl transition-colors cursor-pointer border-2 border-white/20 ${
-              isXButton
-                ? 'bg-[#ec4899] hover:bg-[#db2777]'
-                : 'bg-[#ef4444] hover:bg-[#dc2626]'
-            }`}
-            title="Shuffle & Play True Random Episode"
-            aria-label="Play Random Episode"
-          >
-            <Shuffle className="w-6 h-6 stroke-[2.5]" />
-          </motion.button>
-        </div>
       )}
     </div>
   );

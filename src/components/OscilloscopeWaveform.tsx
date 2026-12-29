@@ -118,13 +118,7 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
   };
 
   const primaryStroke =
-    accentColor === 'red' ? '#ef4444' : accentColor === 'pink' ? '#ec4899' : '#facc15';
-  const glowColor =
-    accentColor === 'red'
-      ? 'rgba(239,68,68,0.5)'
-      : accentColor === 'pink'
-      ? 'rgba(236,72,153,0.55)'
-      : 'rgba(250,204,21,0.5)';
+    accentColor === 'pink' ? '#EC4899' : '#FACC15';
 
   return (
     <div className={`w-full select-none ${className}`}>
@@ -158,25 +152,20 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
             <clipPath id="waveform-unplayed-clip">
               <rect x={`${activeRatio * 100}`} y="0" width={`${100 - activeRatio * 100}`} height="48" />
             </clipPath>
-            {/* Retro glow filter */}
-            <filter id="oscilloscope-glow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="1.2" result="blur" />
-              <feComposite in="SourceGraphic" in2="blur" operator="over" />
-            </filter>
           </defs>
 
-          {/* Unplayed Waveform (Dim White/Grey) */}
+          {/* Unplayed Waveform */}
           <polyline
             points={polylinePoints}
             fill="none"
-            stroke="rgba(255, 255, 255, 0.22)"
+            stroke="rgba(255, 255, 255, 0.2)"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
             clipPath="url(#waveform-unplayed-clip)"
           />
 
-          {/* Played Waveform (Electric Arcade Yellow or Signal Red with Glow) */}
+          {/* Played Waveform */}
           <polyline
             points={polylinePoints}
             fill="none"
@@ -184,9 +173,7 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
             strokeWidth={isPlaying ? "2.6" : "2.4"}
             strokeLinecap="round"
             strokeLinejoin="round"
-            filter="url(#oscilloscope-glow)"
             clipPath="url(#waveform-played-clip)"
-            className={isPlaying ? "animate-pulse" : ""}
           />
         </svg>
 
@@ -200,10 +187,9 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
         >
           {/* Top Pip */}
           <div
-            className="w-3.5 h-3.5 rounded-full shadow-lg border-2 border-black"
+            className="w-3 h-3 rounded-full border-2 border-[#0B0B0C]"
             style={{
               backgroundColor: primaryStroke,
-              boxShadow: `0 0 12px ${glowColor}`,
             }}
           />
           {/* Vertical Needle */}
@@ -221,7 +207,7 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
         {/* Hover Tooltip Timestamp */}
         {isHovering && hoverTime !== null && !isDragging && (
           <div
-            className="absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded bg-black border border-white/20 text-[10px] font-mono font-bold text-white shadow-xl pointer-events-none z-30"
+            className="absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded bg-[#141416] border border-[#242426] text-[10px] font-semibold tabular-nums text-white pointer-events-none z-30"
             style={{
               left: `${Math.max(6, Math.min(94, (hoverTime / safeDuration) * 100))}%`,
             }}
@@ -231,19 +217,19 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
         )}
       </div>
 
-      {/* Scrubber High-Contrast Monospaced Timestamps */}
-      <div className="flex items-center justify-between text-xs font-mono font-medium text-neutral-400 px-1 pt-1 tabular-nums">
-        <span className="flex items-center gap-1.5 text-white font-bold">
+      {/* Scrubber Timestamps */}
+      <div className="flex items-center justify-between text-xs font-medium text-zinc-400 px-1 pt-1 tabular-nums">
+        <span className="flex items-center gap-1.5 text-white font-semibold">
           {isLive && (
             <span
               className={`w-2 h-2 rounded-full animate-pulse ${
-                accentColor === 'pink' ? 'bg-[#ec4899]' : 'bg-[#ef4444]'
+                accentColor === 'pink' ? 'bg-[#EC4899]' : 'bg-[#FACC15]'
               }`}
             />
           )}
           {formatSeconds(currentTime)}
         </span>
-        <span className="text-neutral-400">
+        <span className="text-zinc-400">
           {duration > 0 ? formatSeconds(duration) : 'Live Stream'}
         </span>
       </div>

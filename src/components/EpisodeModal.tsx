@@ -2,35 +2,31 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Episode } from '../types';
 import { useAudio } from '../context/AudioContext';
-import { formatDate } from '../utils/format';
+import { formatDate, formatCompactDuration, stripShowPrefix } from '../utils/format';
 import { getArtworkUrl, handleImageError } from '../utils/assets';
 import { downloadEpisodeForOffline } from '../utils/offlineStorage';
 import {
   isAnthonyEpisode,
   isKristinEpisode,
-  detectEpisodeGuests
+  detectEpisodeGuests,
 } from '../utils/podcastEras';
 import {
   X,
-  Play,
-  Pause,
   Download,
   Check,
   Heart,
   ExternalLink,
-  Users,
-  Calendar,
-  Clock,
   CheckCircle2,
   HardDriveDownload,
   Loader2,
   ListPlus,
   ListStart,
-  Youtube
+  Youtube,
 } from 'lucide-react';
 import { buildXButtonYouTubeSearchUrl } from '../utils/youtube';
 import { ComedyPlayButton } from './ComedyPlayButton';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { SPRING_SHEET, SPRING_TAP } from './MotionPrimitives';
 
 interface EpisodeModalProps {
   episode: Episode | null;
@@ -61,7 +57,6 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
 
-  // Immediately pre-buffer the episode when the modal opens so clicking Play starts instantaneously
   useEffect(() => {
     if (episode && episode.audioUrl) {
       warmEpisode(episode, 0, 'auto');
@@ -82,6 +77,8 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
   const listened = isListened(episode.id);
   const favorited = isFavorite(episode.id);
   const isOffline = isOfflineSaved(episode.id);
+  const cleanTitle = stripShowPrefix(episode.title);
+  const compactDur = formatCompactDuration(episode.duration, episode.durationSeconds);
 
   const handleToggleOffline = async () => {
     if (isDownloading) return;
@@ -109,30 +106,40 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
   const num = episode.episodeNumber;
   const isFinale = num && num >= 500 && num <= 550;
 
-  let eraLabel = 'Classic Core Era (2014–2017)';
-  if (isAnthony) {
-    eraLabel = 'OG Anthony Gallegos Era (2011–2014)';
+  let eraLabel = 'Classic Era (2014–2017)';
+  if (isXButtonEp) {
+    eraLabel = 'The X Button';
+  } else if (isAnthony) {
+    eraLabel = 'Anthony Era (2011–2014)';
   } else if (isFinale) {
-    eraLabel = 'Grand Finale Era (Ep 500+)';
+    eraLabel = 'Final Era (Ep 500+)';
   } else if (isKristin) {
-    eraLabel = 'Kristin Van De Yar Era (2017–2022)';
+    eraLabel = 'Kristin Era (2017–2022)';
   } else if (episode.isBonus || episode.isSpecial) {
-    eraLabel = 'Special Episode & Commentary';
+    eraLabel = 'Special Episode';
   }
 
-  const eraHosts = isAnthony
+  const eraHosts = isXButtonEp
+    ? 'Brian Altano, Scott Bromley, Ryan Scott, Max Scoville'
+    : isAnthony
     ? 'Brian Altano, Scott Bromley, Anthony Gallegos, Ryan Scott, Max Scoville'
     : isKristin
     ? 'Brian Altano, Scott Bromley, Kristin Van De Yar, Ryan Scott, Max Scoville'
     : 'Brian Altano, Scott Bromley, Ryan Scott, Max Scoville';
 
-  const guests = episode.detectedGuests && episode.detectedGuests.length > 0
-    ? episode.detectedGuests
-    : detectEpisodeGuests(episode);
+  const guests =
+    episode.detectedGuests && episode.detectedGuests.length > 0
+      ? episode.detectedGuests
+      : detectEpisodeGuests(episode);
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md"
+    <motion.div
+      data-no-swipe="true"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 backdrop-blur-sm"
       onClick={onClose}
     >
       <motion.div
@@ -140,95 +147,72 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
         role="dialog"
         aria-modal="true"
         aria-labelledby="episode-modal-title"
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 40 }}
-        transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-        className="bg-[#121520] border-t sm:border border-zinc-700/80 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl text-zinc-100 flex flex-col max-h-[92vh] sm:max-h-[88vh]"
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '100%' }}
+        transition={SPRING_SHEET}
+        className="w-full max-w-xl bg-[#0B0B0C] border-t border-x border-[#242426] rounded-t-2xl overflow-hidden text-white flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Mobile Pull Handle Indicator */}
-        <div className="sm:hidden pt-3 pb-1 flex justify-center bg-[#161a28]">
-          <div className="w-12 h-1.5 bg-zinc-700 rounded-full" />
+        {/* Grab Handle */}
+        <div className="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div className="w-9 h-1 rounded-full bg-white/20" />
         </div>
 
-        {/* Header with Artwork & Title */}
-        <div className="p-4 sm:p-6 border-b border-zinc-800 bg-[#161a28] flex items-start justify-between gap-3 sm:gap-4">
-          <div className="flex gap-3.5 sm:gap-4 items-start min-w-0">
+        {/* Header */}
+        <div className="px-5 pt-2 pb-4 border-b border-[#242426] flex items-start justify-between gap-3 shrink-0">
+          <div className="flex gap-3.5 items-start min-w-0">
             <img
               src={getArtworkUrl(episode.imageUrl)}
-              alt={episode.title}
-              className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl border border-zinc-700 shadow-md object-cover shrink-0"
+              alt={cleanTitle}
+              className="w-16 h-16 rounded-xl border border-[#242426] object-cover shrink-0 bg-[#141416]"
               onError={handleImageError}
               referrerPolicy="no-referrer"
             />
-            <div className="space-y-1 sm:space-y-1.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="min-w-0 space-y-1">
+              <p className="text-[11px] font-semibold text-zinc-400 tabular-nums">
                 {episode.episodeNumber ? (
-                  <span className="text-[10px] sm:text-xs font-bold bg-red-950/90 text-red-300 border border-red-800/60 px-2 py-0.5 rounded-md">
-                    EPISODE #{episode.episodeNumber}
+                  <span className={isXButtonEp ? 'text-[#EC4899]' : 'text-[#FACC15]'}>
+                    {isXButtonEp ? `XB ${episode.episodeNumber}` : `EP ${episode.episodeNumber}`}
                   </span>
                 ) : (
-                  <span className="text-[10px] sm:text-xs font-semibold bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded-md">
-                    SPECIAL
-                  </span>
+                  <span className={isXButtonEp ? 'text-[#EC4899]' : 'text-[#FACC15]'}>SPECIAL</span>
                 )}
-                <span className="text-[11px] sm:text-xs text-zinc-400 font-medium">
-                  {eraLabel}
-                </span>
-              </div>
+                {' · '}
+                {episode.pubDate ? formatDate(episode.pubDate) : eraLabel}
+                {compactDur ? ` · ${compactDur}` : ''}
+              </p>
 
-              <h2 id="episode-modal-title" className="text-sm sm:text-lg font-bold text-zinc-100 leading-snug line-clamp-2">
-                {episode.title}
+              <h2
+                id="episode-modal-title"
+                className="text-base font-bold text-white leading-snug line-clamp-2"
+              >
+                {cleanTitle}
               </h2>
 
-              {guests.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-400">Guests:</span>
-                  {guests.map((g) => (
-                    <span
-                      key={g}
-                      className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700"
-                    >
-                      {g}
-                    </span>
-                  ))}
-                </div>
-              )}
+              <p className="text-xs text-zinc-400 truncate">{eraHosts}</p>
             </div>
           </div>
 
           <motion.button
-            whileTap={{ scale: 0.9 }}
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_TAP}
             onClick={onClose}
-            className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl bg-zinc-800/80 text-zinc-300 hover:text-white hover:bg-zinc-700 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
-            aria-label="Close modal"
+            className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] text-zinc-400 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+            aria-label="Close episode details"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </motion.button>
         </div>
 
-        {/* Metadata row */}
-        <div className="px-4 sm:px-6 py-2.5 bg-[#0e111a] border-b border-zinc-800 flex flex-wrap items-center gap-3 sm:gap-4 text-xs font-medium text-zinc-300">
-          <span className="flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-zinc-400" />
-            {formatDate(episode.pubDate)}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-zinc-400" />
-            {episode.duration}
-          </span>
-          <span className="hidden sm:flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-zinc-400" />
-            <span className="truncate max-w-xs">{eraHosts}</span>
-          </span>
-        </div>
-
-        {/* Action button bar */}
-        <div className="px-4 sm:px-6 py-3 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2.5 bg-[#141824]">
+        {/* Action Row */}
+        <div className="px-5 py-3.5 border-b border-[#242426] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <div
-              className="flex items-center gap-2.5 p-1.5 pr-4 rounded-xl bg-zinc-900/90 border border-zinc-700/80 hover:border-red-600/60 transition-colors shadow-sm cursor-pointer select-none group"
+            <motion.div
+              whileTap={{ scale: 0.96 }}
+              transition={SPRING_TAP}
+              className="flex items-center gap-2.5 p-1 pr-3.5 rounded-full bg-[#141416] border border-[#242426] hover:border-white/15 transition-colors cursor-pointer select-none"
               onClick={() => {
                 if (isCurrentEpisode) {
                   togglePlay();
@@ -239,7 +223,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
             >
               <ComedyPlayButton
                 size="sm"
-                variant={isXButtonEp ? 'pink' : 'red'}
+                variant={isXButtonEp ? 'pink' : 'yellow'}
                 isPlaying={isCurrentPlaying}
                 isBuffering={isCurrentBuffering}
                 onClick={(e) => {
@@ -250,36 +234,53 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
                     playEpisode(episode, 0, 'archive');
                   }
                 }}
-                title={isCurrentPlaying ? (isCurrentBuffering ? 'Connecting...' : 'Pause broadcast') : 'Play Episode'}
-                ariaLabel={isCurrentPlaying ? 'Pause broadcast' : 'Play Episode'}
+                title={isCurrentPlaying ? (isCurrentBuffering ? 'Connecting...' : 'Pause') : 'Play Episode'}
+                ariaLabel={isCurrentPlaying ? 'Pause' : 'Play Episode'}
               />
-              <span className="font-bold text-xs sm:text-sm text-white group-hover:text-red-400 transition-colors">
-                {isCurrentBuffering ? 'Connecting...' : isCurrentPlaying ? 'Pause' : 'Play Episode'}
+              <span className="font-bold text-xs text-white">
+                {isCurrentBuffering ? 'Connecting...' : isCurrentPlaying ? 'Pause' : 'Play'}
               </span>
-            </div>
+            </motion.div>
 
             <motion.button
+              type="button"
               whileTap={{ scale: 0.94 }}
+              transition={SPRING_TAP}
               onClick={() => playNextInQueue(episode)}
-              className="min-h-[48px] px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border-zinc-700/80 hover:text-white"
-              title="Play Next in Queue"
+              className="min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border bg-[#141416] hover:bg-white/5 text-zinc-200 border-[#242426]"
             >
-              <ListStart className="w-4 h-4 text-[#facc15]" />
+              <ListStart className="w-3.5 h-3.5 text-[#FACC15]" />
               <span>Play Next</span>
             </motion.button>
 
             <motion.button
+              type="button"
               whileTap={{ scale: 0.94 }}
+              transition={SPRING_TAP}
               onClick={() => (isInQueue(episode.id) ? removeFromQueue(episode.id) : addToQueue(episode))}
-              className={`min-h-[48px] px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+              className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 isInQueue(episode.id)
-                  ? 'bg-[#facc15]/15 text-[#facc15] border-[#facc15]/50'
-                  : 'bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border-zinc-700/80 hover:text-white'
+                  ? 'bg-[#FACC15] text-black border-[#FACC15]'
+                  : 'bg-[#141416] hover:bg-white/5 text-zinc-200 border-[#242426]'
               }`}
-              title={isInQueue(episode.id) ? 'Remove from Queue' : 'Add to Queue'}
             >
-              <ListPlus className="w-4 h-4" />
+              <ListPlus className="w-3.5 h-3.5" />
               <span>{isInQueue(episode.id) ? 'Queued' : 'Queue'}</span>
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_TAP}
+              onClick={() => toggleListened(episode.id)}
+              className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                listened
+                  ? 'bg-[#27272A] text-white border-[#3F3F46]'
+                  : 'bg-[#141416] hover:bg-white/5 text-zinc-300 border-[#242426]'
+              }`}
+            >
+              <Check className={`w-3.5 h-3.5 ${listened ? 'text-[#FACC15]' : 'text-zinc-400'}`} />
+              <span>{listened ? 'Played' : 'Mark Played'}</span>
             </motion.button>
 
             {isXButtonEp && (
@@ -287,114 +288,112 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
                 href={buildXButtonYouTubeSearchUrl(episode)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[48px] px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border bg-[#ec4899]/15 hover:bg-[#ec4899]/25 text-[#f472b6] border-[#ec4899]/40"
-                title="Watch X Button episode on YouTube"
+                className="min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border bg-[#EC4899]/15 hover:bg-[#EC4899]/25 text-[#F472B6] border-[#EC4899]/40"
               >
-                <Youtube className="w-4 h-4" />
+                <Youtube className="w-3.5 h-3.5" />
                 <span>Video</span>
               </a>
             )}
-
-            <motion.button
-              whileTap={{ scale: 0.94 }}
-              onClick={() => toggleListened(episode.id)}
-              className={`min-h-[48px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
-                listened
-                  ? 'bg-zinc-800 text-zinc-100 border-zinc-600'
-                  : 'bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 border-zinc-700/80 hover:text-white'
-              }`}
-            >
-              <Check className="w-4 h-4 text-red-400" />
-              <span>{listened ? 'Listened' : 'Mark Listened'}</span>
-            </motion.button>
-
-            <motion.button
-              whileTap={{ scale: 0.85 }}
-              animate={{ scale: favorited ? [1, 1.3, 1] : 1 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-              onClick={() => toggleFavorite(episode.id)}
-              className={`min-h-[48px] min-w-[48px] p-3 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                favorited
-                  ? 'bg-red-950/80 border-red-800 text-red-400'
-                  : 'bg-zinc-900 border-zinc-700/80 text-zinc-300 hover:text-white'
-              }`}
-              title="Favorite"
-              aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
-            >
-              <Heart className={`w-5 h-5 ${favorited ? 'fill-current text-red-500' : ''}`} />
-            </motion.button>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Offline IndexedDB Save Button (48px target) */}
+          <div className="flex items-center gap-1.5">
             <motion.button
-              whileTap={{ scale: 0.92 }}
-              onClick={handleToggleOffline}
-              className={`min-h-[48px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
-                isOffline
-                  ? 'bg-yellow-400 text-black border-yellow-400 shadow-sm font-bold'
-                  : isDownloading
-                  ? 'bg-zinc-800 text-yellow-300 border-zinc-700'
-                  : 'bg-zinc-900 border-zinc-700/80 text-zinc-200 hover:text-white hover:bg-zinc-800'
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_TAP}
+              onClick={() => toggleFavorite(episode.id)}
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                favorited
+                  ? isXButtonEp
+                    ? 'bg-[#EC4899]/15 border-[#EC4899]/40 text-[#EC4899]'
+                    : 'bg-[#FACC15]/15 border-[#FACC15]/40 text-[#FACC15]'
+                  : 'bg-[#141416] border-[#242426] text-zinc-400 hover:text-white'
               }`}
-              title={
+              title={favorited ? 'Remove favorite' : 'Favorite episode'}
+              aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
+            >
+              <Heart className={`w-4 h-4 ${favorited ? 'fill-current' : ''}`} />
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_TAP}
+              onClick={handleToggleOffline}
+              className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 isOffline
-                  ? 'Saved offline in IndexedDB (tap to remove)'
+                  ? 'bg-[#FACC15] text-black border-[#FACC15] font-bold'
                   : isDownloading
-                  ? `Downloading audio ${downloadProgress}%...`
-                  : 'Save episode for Offline PWA playback'
-              }
+                  ? 'bg-[#141416] text-[#FACC15] border-[#242426]'
+                  : 'bg-[#141416] border-[#242426] text-zinc-200 hover:text-white hover:bg-white/5'
+              }`}
+              title={isOffline ? 'Remove offline download' : 'Download for offline listening'}
             >
               {isDownloading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-yellow-400" />
-                  <span className="font-mono">{downloadProgress}%</span>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FACC15]" />
+                  <span className="tabular-nums">{downloadProgress}%</span>
                 </>
               ) : isOffline ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4 text-black" />
-                  <span>Saved Offline</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-black" />
+                  <span>Saved</span>
                 </>
               ) : (
                 <>
-                  <HardDriveDownload className="w-4 h-4" />
-                  <span>Save Offline</span>
+                  <HardDriveDownload className="w-3.5 h-3.5" />
+                  <span>Download</span>
                 </>
               )}
             </motion.button>
 
-            {/* Direct MP3 link fallback */}
             <a
               href={episode.audioUrl}
               target="_blank"
               rel="noreferrer"
               download
-              className="min-h-[48px] min-w-[48px] p-2.5 rounded-xl border border-zinc-700/80 bg-zinc-900 text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors flex items-center justify-center"
-              title="Download MP3 directly"
-              aria-label="Direct MP3 Link"
+              className="w-9 h-9 rounded-xl border border-[#242426] bg-[#141416] text-zinc-400 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-center"
+              title="Direct MP3 download"
+              aria-label="Direct MP3 download"
             >
               <Download className="w-4 h-4" />
             </a>
           </div>
         </div>
 
-        {/* Show notes body */}
-        <div className="p-4 sm:p-6 max-h-[48vh] overflow-y-auto space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-            Show Notes & Overview
-          </h3>
-          <div
-            className="text-zinc-300 text-xs sm:text-sm leading-relaxed space-y-3 prose prose-invert prose-p:my-2 prose-a:text-red-400"
-            dangerouslySetInnerHTML={{ __html: episode.descriptionHtml || `<p>${episode.description}</p>` }}
-          />
+        {/* Show Notes Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          {guests.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-zinc-500 font-medium">Guests:</span>
+              {guests.map((g) => (
+                <span
+                  key={g}
+                  className="text-xs font-medium px-2 py-0.5 rounded-md bg-[#141416] text-zinc-300 border border-[#242426]"
+                >
+                  {g}
+                </span>
+              ))}
+            </div>
+          )}
 
-          <div className="pt-4 mt-6 border-t border-zinc-800 flex items-center justify-between text-xs text-zinc-500">
-            <span>Official Libsyn Feed Archive</span>
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold text-zinc-400">Show Notes</h3>
+            <div
+              className="text-zinc-300 text-xs sm:text-sm leading-relaxed space-y-3 prose prose-invert prose-p:my-2 prose-a:text-[#FACC15]"
+              dangerouslySetInnerHTML={{
+                __html: episode.descriptionHtml || `<p>${episode.description}</p>`,
+              }}
+            />
+          </div>
+
+          <div className="pt-3 border-t border-[#242426] flex items-center justify-between text-xs text-zinc-500">
+            <span>{eraLabel}</span>
             <a
               href={episode.link}
               target="_blank"
               rel="noreferrer"
-              className="text-red-400 hover:text-red-300 flex items-center gap-1 font-semibold"
+              className="text-[#FACC15] hover:underline flex items-center gap-1 font-semibold"
             >
               <span>View Source</span>
               <ExternalLink className="w-3 h-3" />
@@ -402,6 +401,6 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
           </div>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 };

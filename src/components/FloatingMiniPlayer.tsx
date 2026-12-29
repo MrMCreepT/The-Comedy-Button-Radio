@@ -2,9 +2,15 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAudio } from '../context/AudioContext';
 import { getArtworkUrl, handleImageError } from '../utils/assets';
-import { formatSeconds } from '../utils/format';
+import { formatSeconds, stripShowPrefix } from '../utils/format';
 import { triggerHaptic } from '../utils/haptics';
-import { Play, Pause, Loader2, RotateCw, ListMusic } from 'lucide-react';
+import {
+  AnimatedPlayPauseIcon,
+  EASE_SNAPPY,
+  LiveEqualizer,
+  SPRING_TAP,
+} from './MotionPrimitives';
+import { RotateCw, ListMusic } from 'lucide-react';
 
 interface FloatingMiniPlayerProps {
   visible: boolean;
@@ -13,8 +19,8 @@ interface FloatingMiniPlayerProps {
 }
 
 /**
- * Persistent compact Floating Mini-Player sitting cleanly above BottomNavDock
- * whenever an episode is loaded and the user is browsing Radio or Archive.
+ * Edge-to-edge docked mini-player bar sitting flush directly above the bottom tab bar
+ * with GPU-only progress scaling, live 3-bar equaliser, and tactile spring press physics.
  */
 export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
   visible,
@@ -37,9 +43,9 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
   const isXButton = Boolean(
     currentEpisode && (currentEpisode.showId === 'x-button' || currentEpisode.id.startsWith('xb-'))
   );
-  const progressPct =
+  const progressRatio =
     duration > 0 && isFinite(duration)
-      ? Math.max(0, Math.min(100, (currentTime / duration) * 100))
+      ? Math.max(0, Math.min(1, currentTime / duration))
       : 0;
 
   return (
@@ -47,121 +53,133 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
       {shouldShow && currentEpisode && (
         <motion.div
           data-no-swipe="true"
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 20 }}
-          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed bottom-[82px] sm:bottom-[92px] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-lg"
+          exit={{ opacity: 0, y: 14 }}
+          transition={{ duration: 0.2, ease: EASE_SNAPPY }}
+          className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 bg-[#141416] border-t border-[#242426] select-none will-change-transform"
         >
-          <div className="relative overflow-hidden rounded-2xl bg-[#141414]/95 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.85)]">
-            {/* Hairline live progress track along top edge */}
-            <div className="h-[2.5px] w-full bg-white/10">
-              <div
-                className={`h-full transition-[width] duration-300 ${
-                  isXButton ? 'bg-[#ec4899]' : 'bg-[#facc15]'
-                }`}
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
+          {/* Hairline GPU-accelerated progress bar (transform scaleX only, never width) */}
+          <div className="h-[2px] w-full bg-[#242426] overflow-hidden">
+            <div
+              className={`h-full w-full origin-left transition-transform duration-200 will-change-transform ${
+                isXButton ? 'bg-[#EC4899]' : 'bg-[#FACC15]'
+              }`}
+              style={{ transform: `scaleX(${progressRatio})` }}
+            />
+          </div>
 
-            <div className="flex items-center gap-2.5 px-2.5 py-2">
-              {/* Tap track info area to expand Full Player */}
-              <button
+          <div className="max-w-4xl mx-auto px-3 sm:px-6 h-[60px] flex items-center gap-2.5">
+            {/* Tap track info to raise Full Player bottom sheet */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.985 }}
+              transition={SPRING_TAP}
+              onClick={() => {
+                triggerHaptic(8);
+                onExpandPlayer();
+              }}
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group rounded-lg py-1"
+              aria-label={`Open player for ${currentEpisode.title}`}
+            >
+              <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#242426] shrink-0 bg-[#0B0B0C]">
+                <img
+                  src={getArtworkUrl(currentEpisode.imageUrl)}
+                  alt={currentEpisode.title}
+                  onError={handleImageError}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs sm:text-sm font-bold text-white tracking-tight truncate group-hover:text-neutral-200">
+                  {stripShowPrefix(currentEpisode.title)}
+                </p>
+                <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 truncate mt-0.5 tabular-nums">
+                  <LiveEqualizer
+                    isPlaying={isPlaying && !isBuffering}
+                    colorClass={isXButton ? 'bg-[#EC4899]' : 'bg-[#FACC15]'}
+                    size="xs"
+                    className="shrink-0"
+                  />
+                  <span className={isXButton ? 'text-[#EC4899] font-semibold' : 'text-[#FACC15] font-semibold'}>
+                    {playMode === 'radio' ? 'Live' : isXButton ? 'The X Button' : 'Comedy Button'}
+                  </span>
+                  <span>·</span>
+                  <span className="truncate">
+                    {formatSeconds(currentTime)}
+                    {duration > 0 ? ` / ${formatSeconds(duration)}` : ''}
+                  </span>
+                </div>
+              </div>
+            </motion.button>
+
+            {/* Right controls: +30s, Queue, unified Yellow (or X Button Pink) Play/Pause */}
+            <div className="flex items-center gap-1 shrink-0">
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.94 }}
+                transition={SPRING_TAP}
                 onClick={() => {
                   triggerHaptic(8);
-                  onExpandPlayer();
+                  skip(30);
                 }}
-                className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
-                aria-label={`Open player for ${currentEpisode.title}`}
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-neutral-300 hover:text-white hover:bg-white/5 flex items-center justify-center relative transition-colors cursor-pointer will-change-transform"
+                title="Forward 30s"
+                aria-label="Forward 30 seconds"
               >
-                <div className="w-10 h-10 rounded-xl overflow-hidden border border-white/10 shrink-0 bg-neutral-900">
-                  <img
-                    src={getArtworkUrl(currentEpisode.imageUrl)}
-                    alt={currentEpisode.title}
-                    onError={handleImageError}
-                    className="w-full h-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-black text-white uppercase tracking-tight truncate group-hover:text-neutral-200">
-                    {currentEpisode.title}
-                  </p>
-                  <p className="text-[11px] font-mono text-neutral-400 truncate mt-0.5">
-                    <span className={isXButton ? 'text-[#f472b6]' : 'text-[#facc15]'}>
-                      {playMode === 'radio' ? 'LIVE' : isXButton ? 'X Button' : 'Comedy Button'}
-                    </span>
-                    {' · '}
-                    <span>{formatSeconds(currentTime)}</span>
-                    {duration > 0 ? ` / ${formatSeconds(duration)}` : ''}
-                  </p>
-                </div>
-              </button>
+                <RotateCw className="w-4 h-4" />
+                <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold tabular-nums mt-0.5 pointer-events-none">
+                  30
+                </span>
+              </motion.button>
 
-              {/* Compact 44px thumb controls */}
-              <div className="flex items-center gap-0.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic(8);
-                    skip(30);
-                  }}
-                  className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-neutral-300 hover:text-white hover:bg-white/10 flex items-center justify-center relative transition-colors cursor-pointer active:scale-95"
-                  title="Forward 30s"
-                  aria-label="Forward 30 seconds"
-                >
-                  <RotateCw className="w-4 h-4" />
-                  <span className="absolute inset-0 flex items-center justify-center text-[8px] font-mono font-bold mt-0.5 pointer-events-none">
-                    30
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                transition={SPRING_TAP}
+                onClick={() => {
+                  triggerHaptic(8);
+                  onOpenQueue();
+                }}
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-neutral-300 hover:text-white hover:bg-white/5 flex items-center justify-center relative transition-colors cursor-pointer will-change-transform"
+                title="Up Next Queue & Saved Moments"
+                aria-label="Open Up Next Queue"
+              >
+                <ListMusic className="w-4 h-4" />
+                {queue.length > 0 && (
+                  <span
+                    className={`absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold tabular-nums flex items-center justify-center ${
+                      isXButton ? 'bg-[#EC4899] text-white' : 'bg-[#FACC15] text-black'
+                    }`}
+                  >
+                    {queue.length}
                   </span>
-                </button>
+                )}
+              </motion.button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic(8);
-                    onOpenQueue();
-                  }}
-                  className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-neutral-300 hover:text-white hover:bg-white/10 flex items-center justify-center relative transition-colors cursor-pointer active:scale-95"
-                  title="Up Next Queue & Saved Moments"
-                  aria-label="Open Up Next Queue"
-                >
-                  <ListMusic className="w-4 h-4" />
-                  {queue.length > 0 && (
-                    <span
-                      className={`absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono font-black flex items-center justify-center ${
-                        isXButton ? 'bg-[#ec4899] text-white' : 'bg-[#facc15] text-black'
-                      }`}
-                    >
-                      {queue.length}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic(12);
-                    togglePlay();
-                  }}
-                  className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-transform active:scale-95 cursor-pointer shadow-md ${
-                    isXButton
-                      ? 'bg-[#ec4899] hover:bg-[#db2777] text-white'
-                      : 'bg-[#ef4444] hover:bg-[#dc2626] text-white'
-                  }`}
-                  title={isPlaying ? 'Pause' : 'Play'}
-                  aria-label={isPlaying ? 'Pause playback' : 'Resume playback'}
-                >
-                  {isBuffering ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : isPlaying ? (
-                    <Pause className="w-4 h-4 fill-current" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-current ml-0.5" />
-                  )}
-                </button>
-              </div>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                transition={SPRING_TAP}
+                onClick={() => {
+                  triggerHaptic(10);
+                  togglePlay();
+                }}
+                className={`w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-colors cursor-pointer will-change-transform ${
+                  isXButton
+                    ? 'bg-[#EC4899] hover:bg-[#DB2777] text-white'
+                    : 'bg-[#FACC15] hover:bg-[#EAB308] text-black'
+                }`}
+                title={isPlaying ? 'Pause' : 'Play'}
+                aria-label={isPlaying ? 'Pause playback' : 'Resume playback'}
+              >
+                <AnimatedPlayPauseIcon
+                  isPlaying={isPlaying}
+                  isBuffering={isBuffering}
+                  iconClassName="w-4 h-4"
+                />
+              </motion.button>
             </div>
           </div>
         </motion.div>

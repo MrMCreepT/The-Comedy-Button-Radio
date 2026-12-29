@@ -1,9 +1,9 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Radio, Archive, Shuffle, Disc3, Heart } from 'lucide-react';
+import { Radio, Archive, Shuffle, Disc3 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
-
 import { ShowId } from '../types';
+import { SPRING_TAP } from './MotionPrimitives';
 
 export type ActiveTab = 'radio' | 'archive' | 'player';
 
@@ -19,9 +19,7 @@ interface BottomNavDockProps {
 }
 
 /**
- * Floating Pill Bottom Navigation Dock
- * Active pill reflects the current station: Arcade Yellow (#facc15) for Comedy Button,
- * Hot Pink (#ec4899) for The X Button.
+ * Solid edge-to-edge native docked bottom tab bar (#0B0B0C with 1px #242426 top border).
  */
 export const BottomNavDock: React.FC<BottomNavDockProps> = ({
   activeTab,
@@ -34,93 +32,115 @@ export const BottomNavDock: React.FC<BottomNavDockProps> = ({
   className = '',
 }) => {
   const isXButton = activeShow === 'x-button';
-  const activeTabClasses = isXButton
-    ? 'bg-[#ec4899] text-white shadow-md'
-    : 'bg-[#facc15] text-black shadow-md';
+  const activeColor = isXButton ? 'text-[#EC4899]' : 'text-[#FACC15]';
+  const playerActiveColor = isXButtonTrack ? 'text-[#EC4899]' : 'text-[#FACC15]';
 
   return (
     <nav
       aria-label="Bottom Navigation"
-      className={`fixed bottom-5 inset-x-0 mx-auto w-fit z-50 pointer-events-auto ${className}`}
+      data-no-swipe="true"
+      className={`fixed bottom-0 inset-x-0 z-50 bg-[#0B0B0C] border-t border-[#242426] pb-[env(safe-area-inset-bottom)] select-none ${className}`}
     >
-      <div className="flex items-center gap-2 p-1.5 rounded-full bg-[#141414]/95 backdrop-blur-xl border border-white/10 shadow-[0_12px_32px_rgba(0,0,0,0.8)]">
-        {/* 1. Live Radio / Explore */}
-        <button
+      <div className="max-w-4xl mx-auto h-16 px-2 flex items-center justify-around">
+        {/* 1. Live Radio */}
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_TAP}
           onClick={() => {
-            triggerHaptic(10);
+            triggerHaptic(8);
             onSelectTab('radio');
           }}
-          className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer ${
+          className={`flex-1 h-full min-h-[48px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer will-change-transform ${
             activeTab === 'radio'
-              ? activeTabClasses
-              : 'text-neutral-400 hover:text-white hover:bg-white/5'
+              ? activeColor
+              : 'text-neutral-500 hover:text-neutral-200'
           }`}
-          title="24/7 Live Radio"
-          aria-label="24/7 Live Radio"
+          aria-label="Live Radio"
+          aria-current={activeTab === 'radio' ? 'page' : undefined}
         >
           <Radio className="w-5 h-5" />
-        </button>
+          <span className="text-[11px] font-semibold tracking-tight leading-none">
+            Radio
+          </span>
+        </motion.button>
 
-        {/* 2. Episode Archive Vault */}
-        <button
+        {/* 2. Archive */}
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_TAP}
           onClick={() => {
-            triggerHaptic(10);
+            triggerHaptic(8);
             onSelectTab('archive');
           }}
-          className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer ${
+          className={`flex-1 h-full min-h-[48px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer will-change-transform ${
             activeTab === 'archive'
-              ? activeTabClasses
-              : 'text-neutral-400 hover:text-white hover:bg-white/5'
+              ? activeColor
+              : 'text-neutral-500 hover:text-neutral-200'
           }`}
-          title="Episode Archive Vault"
-          aria-label="Episode Archive Vault"
+          aria-label="Episode Archive"
+          aria-current={activeTab === 'archive' ? 'page' : undefined}
         >
           <Archive className="w-5 h-5" />
-        </button>
+          <span className="text-[11px] font-semibold tracking-tight leading-none">
+            Archive
+          </span>
+        </motion.button>
 
-        {/* 3. True Random Shuffle */}
-        <button
+        {/* 3. Shuffle */}
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_TAP}
           onClick={() => {
-            triggerHaptic(12);
+            triggerHaptic(10);
             onPlayShuffle();
           }}
-          className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center text-neutral-400 hover:text-white hover:bg-white/5 transition-all duration-150 cursor-pointer active:scale-95"
-          title="Shuffle Any Episode"
-          aria-label="Shuffle Any Episode"
+          className="flex-1 h-full min-h-[48px] flex flex-col items-center justify-center gap-1 text-neutral-500 hover:text-neutral-200 transition-colors cursor-pointer will-change-transform"
+          aria-label="Shuffle Episode"
         >
           <Shuffle className="w-5 h-5" />
-        </button>
+          <span className="text-[11px] font-semibold tracking-tight leading-none">
+            Shuffle
+          </span>
+        </motion.button>
 
-        {/* 4. Full Player View */}
+        {/* 4. Now Playing */}
         {hasTrack && (
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_TAP}
             onClick={() => {
-              triggerHaptic(10);
+              triggerHaptic(8);
               onSelectTab('player');
             }}
-            className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center relative transition-all duration-150 cursor-pointer ${
+            className={`flex-1 h-full min-h-[48px] flex flex-col items-center justify-center gap-1 relative transition-colors cursor-pointer will-change-transform ${
               activeTab === 'player'
-                ? isXButtonTrack
-                  ? 'bg-[#ec4899] text-white shadow-md'
-                  : 'bg-[#ef4444] text-white shadow-md'
-                : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                ? playerActiveColor
+                : 'text-neutral-500 hover:text-neutral-200'
             }`}
-            title="Now Playing Media Player"
-            aria-label="Now Playing Media Player"
+            aria-label="Now Playing"
+            aria-current={activeTab === 'player' ? 'page' : undefined}
           >
-            <Disc3 className={`w-5 h-5 ${isPlaying ? 'animate-spin' : ''}`} style={{ animationDuration: '3s' }} />
-            {isPlaying && (
-              <span
-                className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 ring-[#141414] ${
-                  isXButtonTrack ? 'bg-[#f472b6]' : 'bg-[#facc15]'
-                }`}
+            <span className="relative">
+              <Disc3
+                className={`w-5 h-5 ${isPlaying ? 'animate-spin' : ''}`}
+                style={{ animationDuration: '4s' }}
               />
-            )}
-          </button>
+              {isPlaying && (
+                <span
+                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-[#0B0B0C] ${
+                    isXButtonTrack ? 'bg-[#EC4899]' : 'bg-[#FACC15]'
+                  }`}
+                />
+              )}
+            </span>
+            <span className="text-[11px] font-semibold tracking-tight leading-none">
+              Playing
+            </span>
+          </motion.button>
         )}
       </div>
     </nav>

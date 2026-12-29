@@ -3,20 +3,24 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useCast } from '../context/CastContext';
 import { useAudio } from '../context/AudioContext';
 import { getArtworkUrl } from '../utils/assets';
+import { stripShowPrefix } from '../utils/format';
+import { triggerHaptic } from '../utils/haptics';
+import {
+  SPRING_PILL,
+  SPRING_SHEET,
+  SPRING_TAP,
+} from './MotionPrimitives';
 import {
   Cast,
   Airplay,
   Speaker,
   X,
-  CheckCircle2,
   PowerOff,
-  Wifi,
+  ChevronRight,
   Tv,
-  Sliders,
-  Palette,
   Users,
   Hash,
-  Info
+  Palette,
 } from 'lucide-react';
 import { useModalA11y } from '../hooks/useModalA11y';
 
@@ -33,11 +37,9 @@ export const CastModal: React.FC = () => {
     triggerAirPlay,
     triggerRemotePlayback,
     endCast,
-    isGoogleCastAvailable,
-    isAirPlayAvailable,
   } = useCast();
 
-  const { currentEpisode, isPlaying, playMode, currentTime, duration } = useAudio();
+  const { currentEpisode, playMode, currentTime, duration } = useAudio();
   const [activeTab, setActiveTab] = useState<'devices' | 'appearance'>('devices');
 
   const modalRef = useModalA11y<HTMLDivElement>({
@@ -45,418 +47,456 @@ export const CastModal: React.FC = () => {
     onClose: closeCastModal,
   });
 
-  if (!isCastModalOpen) return null;
-
-  const handleCastGoogle = async () => {
-    await triggerGoogleCast();
-  };
-
-  const handleAirPlay = async () => {
-    await triggerAirPlay();
-  };
-
-  const handleRemotePlayback = async () => {
-    await triggerRemotePlayback();
-  };
-
   const artwork = currentEpisode ? getArtworkUrl(currentEpisode.imageUrl) : '';
-  const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+  const progressRatio = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
 
   return (
     <AnimatePresence>
-      <div
-        className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto"
-        onClick={closeCastModal}
-      >
+      {isCastModalOpen && (
         <motion.div
-          ref={modalRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="cast-modal-title"
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ type: 'spring', damping: 26, stiffness: 300 }}
-          className="relative w-full max-w-lg bg-[#121520] border border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-2xl text-zinc-100 overflow-hidden my-auto"
-          onClick={(e) => e.stopPropagation()}
+          data-no-swipe="true"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/75 backdrop-blur-sm"
+          onClick={closeCastModal}
         >
-          {/* Crimson ambient glow in corner */}
-          <div className="absolute -top-12 -right-12 w-48 h-48 bg-red-600/15 rounded-full blur-2xl pointer-events-none" />
-
-          {/* Modal Header */}
-          <div className="flex items-center justify-between pb-3 sm:pb-4 mb-3 sm:mb-4 border-b border-zinc-800">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-red-950/80 border border-red-800/60 flex items-center justify-center text-red-400 shadow-sm">
-                <Cast className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 id="cast-modal-title" className="text-base font-bold text-zinc-100">Cast & Audio Output</h3>
-                <p className="text-xs text-zinc-400">Stream audio to speakers & televisions</p>
-              </div>
+          <motion.div
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cast-modal-title"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={SPRING_SHEET}
+            className="w-full max-w-xl bg-[#0B0B0C] border-t sm:border-x border-[#242426] rounded-t-2xl text-white flex flex-col max-h-[88vh] overflow-hidden will-change-transform"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Subtle Drag Handle */}
+            <div className="pt-3 pb-1 flex justify-center shrink-0">
+              <div className="w-10 h-1 rounded-full bg-white/20" />
             </div>
-            <button
-              onClick={closeCastModal}
-              className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-              aria-label="Close cast modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
 
-          {/* Tab Selector: Devices vs TV Appearance */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-900/90 rounded-2xl border border-zinc-800 mb-4">
-            <button
-              onClick={() => setActiveTab('devices')}
-              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                activeTab === 'devices'
-                  ? 'bg-red-600 text-white shadow-md shadow-red-950/40'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Cast className="w-4 h-4" />
-              <span>Connect Device</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('appearance')}
-              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                activeTab === 'appearance'
-                  ? 'bg-red-600 text-white shadow-md shadow-red-950/40'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Tv className="w-4 h-4" />
-              <span>TV Appearance</span>
-            </button>
-          </div>
+            {/* Clean Minimal Header */}
+            <div className="px-5 pt-2 pb-3.5 border-b border-[#242426] flex items-center justify-between gap-3 shrink-0">
+              <h3 id="cast-modal-title" className="text-base font-bold tracking-tight text-white">
+                Audio Output
+              </h3>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                transition={SPRING_TAP}
+                onClick={closeCastModal}
+                className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] hover:bg-white/10 text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Close audio output sheet"
+              >
+                <X className="w-4 h-4" />
+              </motion.button>
+            </div>
 
-          {activeTab === 'devices' && (
-            <>
-              {/* Current Playing Preview */}
-              {currentEpisode && (
-                <div className="flex items-center gap-3 p-3 rounded-2xl bg-zinc-900/80 border border-zinc-800/80 mb-4">
-                  <img
-                    src={getArtworkUrl(currentEpisode.imageUrl)}
-                    alt={currentEpisode.title}
-                    className="w-12 h-12 rounded-xl object-cover border border-zinc-700/60 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-red-400">
-                        {playMode === 'radio' ? '24/7 Live Radio' : 'Episode'}
-                      </span>
-                      {isPlaying && (
-                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                      )}
-                    </div>
-                    <p className="text-xs font-semibold text-zinc-200 truncate">
-                      {currentEpisode.title}
-                    </p>
-                    <p className="text-[11px] text-zinc-400">The Comedy Button</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Connected Device Status */}
-              {isCasting ? (
-                <div className="p-4 rounded-2xl bg-yellow-950/40 border border-yellow-500/50 mb-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-yellow-400 shrink-0" />
-                      <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
-                        Connected
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-medium text-zinc-400 capitalize">
-                      {castType === 'google-cast' ? 'Google Cast' : castType === 'airplay' ? 'AirPlay' : 'Remote'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-sm font-bold text-zinc-100">
-                        {castDeviceName || 'Wireless Speaker'}
-                      </h4>
-                      <p className="text-xs text-zinc-400">Audio playing on external device</p>
-                    </div>
-                    <button
-                      onClick={endCast}
-                      className="min-h-[44px] px-3.5 py-2 rounded-xl bg-red-600/90 hover:bg-red-600 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-md shadow-red-950/50"
-                    >
-                      <PowerOff className="w-3.5 h-3.5" />
-                      Disconnect
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Cast Target Options */}
-              <div className="space-y-2.5 mb-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 px-1">
-                  Select Output Device
-                </p>
-
-                {/* Google Cast / Chromecast */}
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 pb-[calc(24px+env(safe-area-inset-bottom))] space-y-4">
+              {/* Segmented Control: Connect Device | TV Appearance */}
+              <div
+                role="tablist"
+                aria-label="Audio Output Tabs"
+                className="relative grid grid-cols-2 p-1 rounded-xl bg-[#141416] border border-[#242426]"
+              >
                 <button
-                  onClick={handleCastGoogle}
-                  className="w-full min-h-[56px] flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-700/70 hover:border-zinc-600 transition-all text-left cursor-pointer group"
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'devices'}
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setActiveTab('devices');
+                  }}
+                  className={`relative z-10 min-h-[38px] px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    activeTab === 'devices'
+                      ? 'text-black'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-red-950/60 border border-red-800/40 text-red-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-                      <Cast className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-1.5">
-                        Google Cast / Chromecast
-                        {isGoogleCastAvailable && (
-                          <span className="w-2 h-2 rounded-full bg-yellow-400" />
-                        )}
-                      </h4>
-                      <p className="text-xs text-zinc-400">
-                        Nest Audio, Google Home, Smart TVs, Android TV
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold text-red-400 group-hover:text-red-300">
-                    Connect
-                  </span>
-                </button>
-
-                {/* Apple AirPlay */}
-                <button
-                  onClick={handleAirPlay}
-                  className="w-full min-h-[56px] flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-700/70 hover:border-zinc-600 transition-all text-left cursor-pointer group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 text-white flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-                      <Airplay className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-zinc-100 flex items-center gap-1.5">
-                        Apple AirPlay
-                        {isAirPlayAvailable && (
-                          <span className="w-2 h-2 rounded-full bg-yellow-400" />
-                        )}
-                      </h4>
-                      <p className="text-xs text-zinc-400">
-                        HomePod, Apple TV, Sonos, Mac & iPad
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold text-red-400 group-hover:text-red-300">
-                    Connect
-                  </span>
-                </button>
-
-                {/* Remote Playback / Bluetooth Audio Output */}
-                <button
-                  onClick={handleRemotePlayback}
-                  className="w-full min-h-[56px] flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-700/70 hover:border-zinc-600 transition-all text-left cursor-pointer group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-                      <Speaker className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-zinc-100">
-                        Bluetooth & Remote Audio
-                      </h4>
-                      <p className="text-xs text-zinc-400">
-                        System device selector, headphones, car audio
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold text-red-400 group-hover:text-red-300">
-                    Switch
-                  </span>
-                </button>
-              </div>
-
-              {/* Wi-Fi & Device Tips footer */}
-              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-zinc-900/50 border border-zinc-800/60 text-zinc-400 text-[11px]">
-                <Wifi className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
-                <p>
-                  Make sure your speakers or Chromecast are powered on and connected to the same Wi-Fi network as this device.
-                </p>
-              </div>
-            </>
-          )}
-
-          {activeTab === 'appearance' && (
-            <div className="space-y-4">
-              {/* Simulated 16:9 TV Receiver Screen Preview */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                    TV / Smart Display Preview (16:9)
-                  </span>
-                  <span className="text-[10px] font-mono font-bold text-yellow-400 bg-yellow-950/60 border border-yellow-500/50 px-2 py-0.5 rounded">
-                    Google Cast Receiver
-                  </span>
-                </div>
-
-                {/* 16:9 TV Bezel Frame */}
-                <div className="relative aspect-video w-full rounded-2xl overflow-hidden border-2 border-zinc-700/80 bg-black shadow-2xl flex flex-col justify-between p-4">
-                  {/* Ambient Backdrop Artwork Blur */}
-                  {artwork && (
-                    <div
-                      className="absolute inset-0 bg-cover bg-center filter blur-xl scale-125 opacity-35"
-                      style={{ backgroundImage: `url(${artwork})` }}
+                  {activeTab === 'devices' && (
+                    <motion.span
+                      layoutId="cast-sheet-tab-pill"
+                      transition={SPRING_PILL}
+                      className="absolute inset-0 rounded-lg bg-[#FACC15] -z-10 will-change-transform"
                     />
                   )}
+                  <Cast className="w-3.5 h-3.5" />
+                  <span>Connect Device</span>
+                </button>
 
-                  {/* Backdrop Theme Overlay */}
-                  <div
-                    className={`absolute inset-0 pointer-events-none transition-colors duration-500 ${
-                      displayOptions.backdropTheme === 'crimson'
-                        ? 'bg-gradient-to-t from-black via-red-950/30 to-black/80'
-                        : displayOptions.backdropTheme === 'glass'
-                        ? 'bg-gradient-to-t from-black/80 via-zinc-900/40 to-black/90'
-                        : 'bg-black/85'
-                    }`}
-                  />
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'appearance'}
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setActiveTab('appearance');
+                  }}
+                  className={`relative z-10 min-h-[38px] px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    activeTab === 'appearance'
+                      ? 'text-black'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  {activeTab === 'appearance' && (
+                    <motion.span
+                      layoutId="cast-sheet-tab-pill"
+                      transition={SPRING_PILL}
+                      className="absolute inset-0 rounded-lg bg-[#FACC15] -z-10 will-change-transform"
+                    />
+                  )}
+                  <Tv className="w-3.5 h-3.5" />
+                  <span>TV Appearance</span>
+                </button>
+              </div>
 
-                  {/* TV Screen Top Bar */}
-                  <div className="relative z-10 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                      <span className="text-[10px] font-black uppercase tracking-wider text-red-400 font-mono">
-                        {playMode === 'radio' ? '24/7 LIVE STREAM' : 'ON DEMAND EPISODE'}
+              {activeTab === 'devices' ? (
+                <div className="space-y-4">
+                  {/* Active Connection Banner (only when actively casting) */}
+                  {isCasting && (
+                    <div className="p-3.5 rounded-xl bg-[#141416] border border-[#FACC15]/40 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-[#FACC15] shrink-0" />
+                          <span className="text-xs font-semibold text-[#FACC15]">
+                            Connected · {castType === 'google-cast' ? 'Google Cast' : castType === 'airplay' ? 'AirPlay' : 'Remote'}
+                          </span>
+                        </div>
+                        <p className="text-sm font-bold text-white truncate mt-0.5">
+                          {castDeviceName || 'External Speaker'}
+                        </p>
+                      </div>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.94 }}
+                        transition={SPRING_TAP}
+                        onClick={() => {
+                          triggerHaptic(10);
+                          endCast();
+                        }}
+                        className="min-h-[38px] px-3.5 rounded-lg bg-[#202024] hover:bg-[#2A2A30] border border-[#242426] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                      >
+                        <PowerOff className="w-3.5 h-3.5 text-neutral-300" />
+                        <span>Disconnect</span>
+                      </motion.button>
+                    </div>
+                  )}
+
+                  {/* Flat Grouped Vertical Output List */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-neutral-400 px-0.5">
+                      Select Output Device
+                    </p>
+
+                    <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+                      {/* Google Cast / Chromecast */}
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.985 }}
+                        transition={SPRING_TAP}
+                        onClick={() => {
+                          triggerHaptic(8);
+                          triggerGoogleCast();
+                        }}
+                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Cast
+                            className={`w-5 h-5 shrink-0 ${
+                              isCasting && castType === 'google-cast'
+                                ? 'text-[#FACC15]'
+                                : 'text-neutral-300'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <h4 className="text-sm font-semibold text-white flex items-center gap-2 truncate">
+                              <span>Google Cast</span>
+                              {isCasting && castType === 'google-cast' && (
+                                <span className="w-2 h-2 rounded-full bg-[#FACC15] shrink-0" />
+                              )}
+                            </h4>
+                            <p className="text-xs text-neutral-400 truncate">
+                              Nest Audio, Chromecast, Smart TVs
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold shrink-0 text-neutral-300">
+                          <span className={isCasting && castType === 'google-cast' ? 'text-[#FACC15]' : ''}>
+                            {isCasting && castType === 'google-cast' ? 'Active' : 'Connect'}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-neutral-500" />
+                        </span>
+                      </motion.button>
+
+                      {/* Apple AirPlay */}
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.985 }}
+                        transition={SPRING_TAP}
+                        onClick={() => {
+                          triggerHaptic(8);
+                          triggerAirPlay();
+                        }}
+                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Airplay
+                            className={`w-5 h-5 shrink-0 ${
+                              isCasting && castType === 'airplay'
+                                ? 'text-[#FACC15]'
+                                : 'text-neutral-300'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <h4 className="text-sm font-semibold text-white flex items-center gap-2 truncate">
+                              <span>Apple AirPlay</span>
+                              {isCasting && castType === 'airplay' && (
+                                <span className="w-2 h-2 rounded-full bg-[#FACC15] shrink-0" />
+                              )}
+                            </h4>
+                            <p className="text-xs text-neutral-400 truncate">
+                              HomePod, Apple TV, Sonos, Mac
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold shrink-0 text-neutral-300">
+                          <span className={isCasting && castType === 'airplay' ? 'text-[#FACC15]' : ''}>
+                            {isCasting && castType === 'airplay' ? 'Active' : 'Connect'}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-neutral-500" />
+                        </span>
+                      </motion.button>
+
+                      {/* Bluetooth & Remote Audio */}
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.985 }}
+                        transition={SPRING_TAP}
+                        onClick={() => {
+                          triggerHaptic(8);
+                          triggerRemotePlayback();
+                        }}
+                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Speaker
+                            className={`w-5 h-5 shrink-0 ${
+                              isCasting && castType === 'remote-playback'
+                                ? 'text-[#FACC15]'
+                                : 'text-neutral-300'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <h4 className="text-sm font-semibold text-white flex items-center gap-2 truncate">
+                              <span>Bluetooth & Remote Audio</span>
+                              {isCasting && castType === 'remote-playback' && (
+                                <span className="w-2 h-2 rounded-full bg-[#FACC15] shrink-0" />
+                              )}
+                            </h4>
+                            <p className="text-xs text-neutral-400 truncate">
+                              Headphones, car audio, system output
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold shrink-0 text-neutral-300">
+                          <span className={isCasting && castType === 'remote-playback' ? 'text-[#FACC15]' : ''}>
+                            {isCasting && castType === 'remote-playback' ? 'Active' : 'Switch'}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-neutral-500" />
+                        </span>
+                      </motion.button>
+                    </div>
+                  </div>
+
+                  {/* Plain Muted Footnote (no box, no border) */}
+                  <p className="text-[11px] text-neutral-500 leading-relaxed px-0.5">
+                    Make sure your speakers or Chromecast are powered on and connected to the same Wi-Fi network as this device.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Simulated 16:9 TV Preview */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="text-xs font-semibold text-neutral-400">
+                        TV Preview
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#FACC15]">
+                        Google Cast Receiver
                       </span>
                     </div>
-                    <span className="text-[10px] font-medium text-zinc-400">The Comedy Button</span>
-                  </div>
 
-                  {/* TV Screen Center: Album Art & Title */}
-                  <div className="relative z-10 flex items-center gap-4 my-auto">
-                    {artwork && (
-                      <img
-                        src={artwork}
-                        alt="TV Preview"
-                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shadow-2xl border border-white/20 shrink-0"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-xs sm:text-sm font-extrabold text-white line-clamp-1 drop-shadow-md">
-                        {currentEpisode?.title || 'The Comedy Button'}
-                      </h4>
-                      <p className="text-[10px] sm:text-xs text-zinc-300 line-clamp-1 font-medium mt-0.5">
-                        {[
-                          displayOptions.showEpisodeNumber && currentEpisode?.episodeNumber
-                            ? `Episode ${currentEpisode.episodeNumber}`
-                            : 'The Comedy Button',
-                          displayOptions.showHosts
-                            ? 'Brian, Scott, Ryan, Max'
-                            : null
-                        ]
-                          .filter(Boolean)
-                          .join(' • ')}
-                      </p>
-                    </div>
-                  </div>
+                    <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-[#242426] bg-[#141416] flex flex-col justify-between p-4">
+                      {artwork && (
+                        <div
+                          className="absolute inset-0 bg-cover bg-center filter blur-xl scale-125 opacity-30"
+                          style={{ backgroundImage: `url(${artwork})` }}
+                        />
+                      )}
 
-                  {/* TV Screen Bottom Bar: Progress Indicator */}
-                  <div className="relative z-10 space-y-1">
-                    <div className="w-full h-1 bg-white/20 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-red-500 rounded-full transition-all"
-                        style={{ width: `${progressPercent}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Cast Display Customization Options */}
-              <div className="space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 px-1">
-                  On-Screen Information
-                </p>
-
-                {/* Toggle: Show Host Credits */}
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/90 border border-zinc-800">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-zinc-800 flex items-center justify-center text-zinc-300">
-                      <Users className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-zinc-200">Show Host Names on TV</p>
-                      <p className="text-[11px] text-zinc-400">Brian Altano, Scott Bromley, Ryan Scott, Max Scoville</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() =>
-                      setDisplayOptions({ showHosts: !displayOptions.showHosts })
-                    }
-                    className={`min-w-[48px] min-h-[32px] px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                      displayOptions.showHosts
-                        ? 'bg-red-600 text-white'
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}
-                  >
-                    {displayOptions.showHosts ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-
-                {/* Toggle: Show Episode Number */}
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/90 border border-zinc-800">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-zinc-800 flex items-center justify-center text-zinc-300">
-                      <Hash className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-zinc-200">Show Episode Number</p>
-                      <p className="text-[11px] text-zinc-400">Displays official episode number badge</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() =>
-                      setDisplayOptions({ showEpisodeNumber: !displayOptions.showEpisodeNumber })
-                    }
-                    className={`min-w-[48px] min-h-[32px] px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                      displayOptions.showEpisodeNumber
-                        ? 'bg-red-600 text-white'
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}
-                  >
-                    {displayOptions.showEpisodeNumber ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-
-                {/* TV Backdrop Theme */}
-                <div className="p-3 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-zinc-400" />
-                    <p className="text-xs font-bold text-zinc-200">Backdrop Ambience Theme</p>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['crimson', 'dark', 'glass'] as const).map((theme) => (
-                      <button
-                        key={theme}
-                        onClick={() => setDisplayOptions({ backdropTheme: theme })}
-                        className={`min-h-[40px] px-2 py-1.5 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${
-                          displayOptions.backdropTheme === theme
-                            ? 'bg-red-600 text-white shadow-md shadow-red-950/40'
-                            : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
+                        className={`absolute inset-0 pointer-events-none transition-colors duration-300 ${
+                          displayOptions.backdropTheme === 'crimson'
+                            ? 'bg-gradient-to-t from-black via-neutral-900/60 to-black/80'
+                            : displayOptions.backdropTheme === 'glass'
+                            ? 'bg-gradient-to-t from-black/80 via-neutral-900/40 to-black/85'
+                            : 'bg-black/85'
                         }`}
-                      >
-                        {theme}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
+                      />
 
-              {/* Informative Note */}
-              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 text-zinc-400 text-[11px] leading-relaxed">
-                <Info className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
-                <p>
-                  Google Cast devices (Chromecast with Google TV, Nest Hub) and Apple TV render metadata and high-resolution artwork transmitted by this player. Any preferences changed here are instantly formatted and dispatched to your television or smart display.
-                </p>
-              </div>
+                      <div className="relative z-10 flex items-center justify-between">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#FACC15]" />
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-[#FACC15]">
+                            {playMode === 'radio' ? 'Live On Air' : 'Now Playing'}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-medium text-neutral-400">
+                          The Comedy Button
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 flex items-center gap-3.5 my-auto">
+                        {artwork && (
+                          <img
+                            src={artwork}
+                            alt="TV Preview"
+                            className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-white/15 shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-xs sm:text-sm font-bold text-white line-clamp-1">
+                            {currentEpisode ? stripShowPrefix(currentEpisode.title) : 'The Comedy Button'}
+                          </h4>
+                          <p className="text-[11px] text-neutral-300 line-clamp-1 mt-0.5">
+                            {[
+                              displayOptions.showEpisodeNumber && currentEpisode?.episodeNumber
+                                ? `Episode ${currentEpisode.episodeNumber}`
+                                : 'The Comedy Button',
+                              displayOptions.showHosts
+                                ? 'Brian, Scott, Ryan, Max'
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="relative z-10">
+                        <div className="w-full h-1 bg-white/20 rounded-full overflow-hidden">
+                          <div
+                            className="h-full w-full origin-left bg-[#FACC15] rounded-full transition-transform duration-200"
+                            style={{ transform: `scaleX(${progressRatio})` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Grouped On-Screen Display Options */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-neutral-400 px-0.5">
+                      On-Screen Information
+                    </p>
+
+                    <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic(8);
+                          setDisplayOptions({ showHosts: !displayOptions.showHosts });
+                        }}
+                        className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] transition-colors text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Users className="w-4 h-4 text-neutral-400 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-white">Show Host Names</p>
+                            <p className="text-[11px] text-neutral-400 truncate">
+                              Brian, Scott, Ryan, Max
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+                            displayOptions.showHosts ? 'bg-[#FACC15] justify-end' : 'bg-neutral-700 justify-start'
+                          }`}
+                        >
+                          <span className="w-5 h-5 rounded-full bg-white shadow" />
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic(8);
+                          setDisplayOptions({ showEpisodeNumber: !displayOptions.showEpisodeNumber });
+                        }}
+                        className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] transition-colors text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Hash className="w-4 h-4 text-neutral-400 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-white">Show Episode Number</p>
+                            <p className="text-[11px] text-neutral-400 truncate">
+                              Display episode number on TV
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+                            displayOptions.showEpisodeNumber ? 'bg-[#FACC15] justify-end' : 'bg-neutral-700 justify-start'
+                          }`}
+                        >
+                          <span className="w-5 h-5 rounded-full bg-white shadow" />
+                        </span>
+                      </button>
+
+                      <div className="px-4 py-3 space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          <Palette className="w-4 h-4 text-neutral-400" />
+                          <p className="text-xs font-semibold text-white">Backdrop Theme</p>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(['dark', 'glass', 'crimson'] as const).map((theme) => (
+                            <motion.button
+                              key={theme}
+                              type="button"
+                              whileTap={{ scale: 0.96 }}
+                              transition={SPRING_TAP}
+                              onClick={() => {
+                                triggerHaptic(8);
+                                setDisplayOptions({ backdropTheme: theme });
+                              }}
+                              className={`min-h-[36px] px-2 rounded-lg text-xs font-semibold capitalize transition-colors cursor-pointer ${
+                                displayOptions.backdropTheme === theme
+                                  ? 'bg-[#FACC15] text-black'
+                                  : 'bg-[#0B0B0C] text-neutral-400 hover:text-white border border-[#242426]'
+                              }`}
+                            >
+                              {theme}
+                            </motion.button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-neutral-500 leading-relaxed px-0.5">
+                    Chromecast, Nest Hub, and Apple TV render metadata and artwork transmitted by this player. Changes apply immediately.
+                  </p>
+                </div>
+              )}
             </div>
-          )}
+          </motion.div>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   );
 };

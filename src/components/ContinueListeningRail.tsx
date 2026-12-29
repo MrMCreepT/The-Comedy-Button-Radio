@@ -41,7 +41,6 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
   }, [episodesByShow]);
 
   const inProgressItems = useMemo(() => {
-    // Re-evaluate whenever resumeRevision changes or feeds finish loading
     void resumeRevision;
     const points = getAllResumePointsSync();
     return points
@@ -66,13 +65,13 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
   if (!hasQuickShelf) return null;
 
   return (
-    <section className="space-y-3" aria-label="Continue Listening and Saved Shortcuts">
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-400">
+    <section className="space-y-2.5" aria-label="Continue Listening and Saved Shortcuts">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
           {inProgressItems.length > 0 ? 'Continue Listening' : 'Your Library'}
         </h2>
 
-        <div className="flex items-center gap-3 text-xs font-bold">
+        <div className="flex items-center gap-3 text-xs font-semibold">
           {queue.length > 0 && (
             <button
               type="button"
@@ -80,7 +79,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                 triggerHaptic(8);
                 onOpenQueueSheet('queue');
               }}
-              className="text-[#facc15] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-[#FACC15] hover:underline flex items-center gap-1 cursor-pointer tabular-nums"
             >
               <ListMusic className="w-3.5 h-3.5" />
               <span>Up Next ({queue.length})</span>
@@ -93,9 +92,9 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                 triggerHaptic(8);
                 onOpenQueueSheet('moments');
               }}
-              className="text-[#f472b6] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-neutral-300 hover:text-white flex items-center gap-1 cursor-pointer tabular-nums"
             >
-              <Bookmark className="w-3.5 h-3.5" />
+              <Bookmark className="w-3.5 h-3.5 text-[#FACC15]" />
               <span>Best Bits ({savedMoments.length})</span>
             </button>
           )}
@@ -105,7 +104,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
       {inProgressItems.length > 0 && (
         <div
           data-no-swipe="true"
-          className="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory"
+          className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory"
         >
           {inProgressItems.map(({ point, episode, remaining, pct }) => {
             const isX = episode.showId === 'x-button' || episode.id.startsWith('xb-');
@@ -115,9 +114,9 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                 key={episode.id}
                 onMouseEnter={() => warmEpisode(episode, point.currentTime, 'auto')}
                 onTouchStart={() => warmEpisode(episode, point.currentTime, 'auto')}
-                className="snap-start shrink-0 w-[260px] sm:w-[280px] rounded-2xl bg-[#141414] border border-white/10 hover:border-white/25 transition-colors overflow-hidden flex flex-col justify-between"
+                className="snap-start shrink-0 w-[250px] sm:w-[270px] rounded-xl bg-[#141416] border border-[#242426] hover:border-[#323236] transition-colors overflow-hidden flex flex-col justify-between"
               >
-                <div className="p-3 flex items-center gap-3">
+                <div className="p-2.5 flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -125,9 +124,9 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                       playEpisode(episode, point.currentTime, 'archive');
                       onOpenPlayer();
                     }}
-                    className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
+                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
                   >
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-white/10">
+                    <div className="relative w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-[#242426]">
                       <img
                         src={getArtworkUrl(episode.imageUrl)}
                         alt={episode.title}
@@ -140,8 +139,8 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                           className={`w-4 h-4 fill-current ${
                             isActive
                               ? isX
-                                ? 'text-[#ec4899]'
-                                : 'text-[#facc15]'
+                                ? 'text-[#EC4899]'
+                                : 'text-[#FACC15]'
                               : 'text-white'
                           }`}
                         />
@@ -149,11 +148,11 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-black uppercase tracking-tight text-white truncate">
+                      <p className="text-xs font-bold text-white truncate">
                         {episode.title}
                       </p>
-                      <p className="text-[11px] font-mono text-neutral-400 truncate mt-0.5">
-                        <span className={isX ? 'text-[#f472b6]' : 'text-[#facc15]'}>
+                      <p className="text-[11px] text-neutral-400 truncate mt-0.5 tabular-nums">
+                        <span className={isX ? 'text-[#EC4899] font-semibold' : 'text-[#FACC15] font-semibold'}>
                           {remaining > 0 ? `${Math.max(1, Math.round(remaining / 60))}m left` : formatSeconds(point.currentTime)}
                         </span>
                         {' · '}
@@ -168,7 +167,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                       triggerHaptic(8);
                       dismissResumePoint(episode.id);
                     }}
-                    className="w-8 h-8 rounded-full text-neutral-500 hover:text-white hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-full text-neutral-500 hover:text-white hover:bg-white/5 flex items-center justify-center shrink-0 cursor-pointer"
                     title="Dismiss from Continue Listening"
                     aria-label="Dismiss episode"
                   >
@@ -176,10 +175,9 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                   </button>
                 </div>
 
-                {/* Hairline resume progress bar */}
-                <div className="h-1 w-full bg-white/10">
+                <div className="h-[2px] w-full bg-[#242426]">
                   <div
-                    className={`h-full ${isX ? 'bg-[#ec4899]' : 'bg-[#facc15]'}`}
+                    className={`h-full ${isX ? 'bg-[#EC4899]' : 'bg-[#FACC15]'}`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>

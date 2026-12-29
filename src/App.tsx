@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
+import { SLIDE_TRANSITION } from './components/MotionPrimitives';
 import { AudioProvider, useAudio } from './context/AudioContext';
 import { CastProvider, useCast } from './context/CastContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -59,8 +60,16 @@ function AppContent() {
   const [activeShow, setActiveShow] = useState<ShowId>('comedy-button');
   const [swipeDirection, setSwipeDirection] = useState<1 | -1>(1);
 
-  // Navigation: 'radio' (Explore), 'archive' (Vault), 'player' (Full Player)
+  // Navigation: 'radio' (Explore), 'archive' (Vault), 'player' (Full Player Bottom Sheet)
   const [activeTab, setActiveTab] = useState<ActiveTab>('radio');
+  const [browseTab, setBrowseTab] = useState<'radio' | 'archive'>('radio');
+
+  const handleSelectTab = useCallback((next: ActiveTab) => {
+    if (next === 'radio' || next === 'archive') {
+      setBrowseTab(next);
+    }
+    setActiveTab(next);
+  }, []);
 
   // Opening Theme Intro Modal (skipped automatically if opening a shared ?ep=... timestamp deep-link)
   const [showThemeIntro, setShowThemeIntro] = useState<boolean>(() => {
@@ -219,100 +228,111 @@ function AppContent() {
     }
   };
 
+  const showDockedMiniPlayer = Boolean(currentEpisode) && activeTab !== 'player' && !showThemeIntro;
+
   return (
     <div
-      className="min-h-screen bg-[#0a0a0a] text-white flex flex-col selection:bg-[#facc15] selection:text-black font-sans antialiased relative overflow-x-hidden w-full bg-retro-grid"
+      className="min-h-screen bg-[#0B0B0C] text-white flex flex-col selection:bg-[#FACC15] selection:text-black font-sans antialiased relative overflow-x-hidden w-full"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
-        {/* Top 2-Station Switcher Bar (Hidden on full-screen Player view) */}
-        {activeTab !== 'player' && (
-          <ShowSwitcherBar
-            activeShow={activeShow}
-            onSelectShow={switchShow}
-            comedyButtonCount={episodesByShow['comedy-button'].length}
-            xButtonCount={episodesByShow['x-button'].length}
-          />
-        )}
+      {/* Main Content Area with clean bottom clearance for docked tab bar + mini-player */}
+      <main
+        className={`flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 ${
+          showDockedMiniPlayer
+            ? 'pb-[calc(148px+env(safe-area-inset-bottom))]'
+            : 'pb-[calc(88px+env(safe-area-inset-bottom))]'
+        }`}
+      >
+        {/* Top 2-Station Switcher Bar */}
+        <ShowSwitcherBar
+          activeShow={activeShow}
+          onSelectShow={switchShow}
+          comedyButtonCount={episodesByShow['comedy-button'].length}
+          xButtonCount={episodesByShow['x-button'].length}
+        />
 
-        {activeTab === 'player' ? (
+        <AnimatePresence mode="wait" initial={false} custom={swipeDirection}>
+          <motion.div
+            key={`${activeShow}-${browseTab}`}
+            custom={swipeDirection}
+            initial={{ opacity: 0, x: swipeDirection * 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: swipeDirection * -24 }}
+            transition={SLIDE_TRANSITION}
+            className="will-change-transform"
+          >
+            {error ? (
+              <div className="my-12 p-6 max-w-md mx-auto rounded-2xl bg-[#141416] border border-[#242426] text-center space-y-4">
+                <div className="w-12 h-12 rounded-full bg-[#FACC15]/15 text-[#FACC15] flex items-center justify-center mx-auto">
+                  <AlertCircle className="w-6 h-6" />
+                </div>
+                <h2 className="font-bold text-lg text-white tracking-tight">
+                  Broadcast Feed Disconnected
+                </h2>
+                <p className="text-xs text-neutral-400 leading-relaxed">{error}</p>
+                <button
+                  onClick={() => loadShowData(activeShow)}
+                  className="px-5 py-2.5 min-h-[44px] bg-[#FACC15] text-black font-bold text-xs rounded-full flex items-center gap-2 mx-auto transition-transform duration-75 active:scale-95 cursor-pointer hover:bg-[#EAB308]"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : browseTab === 'radio' ? (
+              <RadioStreamStation
+                showId={activeShow}
+                meta={meta}
+                episodes={episodes}
+                episodesByShow={episodesByShow}
+                onOpenEpisode={(ep) => setSelectedEpisode(ep)}
+                onOpenPlayer={() => handleSelectTab('player')}
+                onOpenSearch={() => handleSelectTab('archive')}
+                onOpenIntro={() => setShowThemeIntro(true)}
+                onOpenQueueSheet={(tab) => openQueueSheet(tab)}
+              />
+            ) : (
+              <EpisodeArchive
+                showId={activeShow}
+                episodes={episodes}
+                meta={meta}
+                loading={loading}
+                onOpenEpisode={(ep) => setSelectedEpisode(ep)}
+                onPlayTrueRandom={handlePlayTrueRandom}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      {/* Spring-Driven Full-Screen Player Bottom Sheet Overlay */}
+      <AnimatePresence>
+        {activeTab === 'player' && (
           <FullMediaPlayerScreen
-            onBack={() => setActiveTab('radio')}
+            key="full-player-sheet"
+            onBack={() => handleSelectTab(browseTab)}
             onOpenNotes={(ep) => setSelectedEpisode(ep)}
             onOpenQueue={(tab) => openQueueSheet(tab || 'queue')}
             onOpenAudioStudio={() => setIsAudioStudioOpen(true)}
           />
-        ) : (
-          <AnimatePresence mode="wait" initial={false} custom={swipeDirection}>
-            <motion.div
-              key={`${activeShow}-${activeTab}`}
-              custom={swipeDirection}
-              initial={{ opacity: 0, x: swipeDirection * 28 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: swipeDirection * -28 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            >
-              {error ? (
-                <div className="my-12 p-8 max-w-lg mx-auto rounded-3xl bg-[#141414] border border-white/10 text-center space-y-4 shadow-2xl">
-                  <div className="w-14 h-14 rounded-full bg-[#ef4444]/20 text-[#ef4444] flex items-center justify-center mx-auto shadow-md">
-                    <AlertCircle className="w-7 h-7 stroke-[2.5]" />
-                  </div>
-                  <h2 className="font-heading font-black text-xl text-white uppercase tracking-tight">
-                    Broadcast Feed Disconnected
-                  </h2>
-                  <p className="text-xs text-neutral-400 leading-relaxed font-mono">{error}</p>
-                  <button
-                    onClick={() => loadShowData(activeShow)}
-                    className="px-5 py-2.5 bg-[#facc15] text-black font-heading font-black text-xs uppercase rounded-full flex items-center gap-2 mx-auto transition-transform duration-75 active:scale-95 cursor-pointer shadow-md hover:bg-[#eab308]"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Retry Fetching Episodes</span>
-                  </button>
-                </div>
-              ) : activeTab === 'radio' ? (
-                <RadioStreamStation
-                  showId={activeShow}
-                  meta={meta}
-                  episodes={episodes}
-                  episodesByShow={episodesByShow}
-                  onOpenEpisode={(ep) => setSelectedEpisode(ep)}
-                  onOpenPlayer={() => setActiveTab('player')}
-                  onOpenSearch={() => setActiveTab('archive')}
-                  onOpenIntro={() => setShowThemeIntro(true)}
-                  onOpenQueueSheet={(tab) => openQueueSheet(tab)}
-                />
-              ) : (
-                <EpisodeArchive
-                  showId={activeShow}
-                  episodes={episodes}
-                  meta={meta}
-                  loading={loading}
-                  onOpenEpisode={(ep) => setSelectedEpisode(ep)}
-                  onPlayTrueRandom={handlePlayTrueRandom}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
         )}
-      </main>
+      </AnimatePresence>
 
-      {/* Persistent Compact Floating Mini-Player when browsing Radio / Archive */}
+      {/* Persistent Docked Mini-Player when browsing Radio / Archive */}
       <FloatingMiniPlayer
         visible={activeTab !== 'player' && !showThemeIntro}
-        onExpandPlayer={() => setActiveTab('player')}
+        onExpandPlayer={() => handleSelectTab('player')}
         onOpenQueue={() => openQueueSheet('queue')}
       />
 
-      {/* Floating Pill Bottom Navigation Dock */}
+      {/* Edge-to-Edge Docked Bottom Tab Bar */}
       <BottomNavDock
         activeTab={activeTab}
         activeShow={activeShow}
         isXButtonTrack={Boolean(
           currentEpisode && (currentEpisode.showId === 'x-button' || currentEpisode.id.startsWith('xb-'))
         )}
-        onSelectTab={(tab) => setActiveTab(tab)}
+        onSelectTab={handleSelectTab}
         onPlayShuffle={handlePlayTrueRandom}
         isPlaying={isPlaying}
         hasTrack={Boolean(currentEpisode)}
@@ -402,13 +422,15 @@ export default function App() {
       fallbackTitle="The Comedy Button & X Button Player"
       fallbackMessage="An unexpected issue occurred. Click reload to refresh."
     >
-      <ThemeProvider>
-        <AudioProvider>
-          <CastProvider>
-            <AppContent />
-          </CastProvider>
-        </AudioProvider>
-      </ThemeProvider>
+      <MotionConfig reducedMotion="user">
+        <ThemeProvider>
+          <AudioProvider>
+            <CastProvider>
+              <AppContent />
+            </CastProvider>
+          </AudioProvider>
+        </ThemeProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

@@ -1,35 +1,34 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Episode } from '../types';
-import { formatDate } from '../utils/format';
+import {
+  formatDate,
+  formatCompactDuration,
+  stripShowPrefix,
+  cleanText,
+} from '../utils/format';
 import { getArtworkUrl, handleImageError } from '../utils/assets';
 import {
   SHOW_NOTES_TOPICS,
-  getEpisodeDetectedTopics,
-  extractShowNotesSnippet
+  extractShowNotesSnippet,
 } from '../utils/showNotesFilter';
-import { ActionArrowButton } from './ActionArrowButton';
 import {
-  Play,
-  Pause,
-  Clock,
-  Calendar,
+  MoreHorizontal,
   Heart,
   FileText,
   Download,
   Check,
-  ChevronDown,
-  ChevronUp,
-  HardDriveDownload,
+  CheckCircle2,
   Loader2,
   ListPlus,
-  ListCheck
+  ListCheck,
 } from 'lucide-react';
-import { ComedyPlayButton } from './ComedyPlayButton';
+import { AnimatedPlayPauseIcon, SPRING_TAP, EASE_SNAPPY } from './MotionPrimitives';
+import { triggerHaptic } from '../utils/haptics';
 
 function HighlightedSnippet({
   snippet,
-  highlight
+  highlight,
 }: {
   snippet: string;
   highlight?: string;
@@ -45,7 +44,7 @@ function HighlightedSnippet({
         part.toLowerCase() === highlight.trim().toLowerCase() ? (
           <mark
             key={i}
-            className="bg-[#facc15]/20 text-[#facc15] px-1 py-0.5 rounded font-bold border border-[#facc15]/40"
+            className="bg-[#FACC15]/20 text-[#FACC15] px-0.5 rounded font-semibold"
           >
             {part}
           </mark>
@@ -65,22 +64,25 @@ interface EpisodeCardProps {
   isEpBuffering?: boolean;
   favorited: boolean;
   listened: boolean;
-  isNotesExpanded: boolean;
   isOffline: boolean;
   isDownloading: boolean;
   downloadProgress: number;
   isQueued?: boolean;
   selectedTopic: string;
   search: string;
+  isFirst?: boolean;
+  isLast?: boolean;
+  isMenuOpen: boolean;
+  openMenuUpward?: boolean;
+  onToggleMenu: () => void;
+  onCloseMenu: () => void;
   onPlay: () => void;
   onWarmEpisode?: (episode: Episode) => void;
   onToggleQueue?: (episode: Episode) => void;
+  onToggleListened?: (id: string) => void;
   onOpenEpisode: (episode: Episode) => void;
   onToggleFavorite: (id: string) => void;
-  onToggleNotes: (id: string) => void;
   onDownloadOffline: (episode: Episode) => void;
-  onSelectTopic: (topicId: string) => void;
-  onSelectGuest: (guest: string) => void;
 }
 
 export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
@@ -91,30 +93,54 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
   isEpBuffering = false,
   favorited,
   listened,
-  isNotesExpanded,
   isOffline,
   isDownloading,
   downloadProgress,
   isQueued = false,
   selectedTopic,
   search,
+  isFirst = false,
+  isLast = false,
+  isMenuOpen,
+  openMenuUpward = false,
+  onToggleMenu,
+  onCloseMenu,
   onPlay,
   onWarmEpisode,
   onToggleQueue,
+  onToggleListened,
   onOpenEpisode,
   onToggleFavorite,
-  onToggleNotes,
   onDownloadOffline,
-  onSelectTopic,
 }) => {
   const isXButtonEp = episode.showId === 'x-button' || episode.id.startsWith('xb-');
-  const detectedTopics = getEpisodeDetectedTopics(episode);
   const currentTopicObj = SHOW_NOTES_TOPICS.find((t) => t.id === selectedTopic);
-  const queryForSnippet = search.trim() || (selectedTopic !== 'all' && currentTopicObj?.keywords[0]) || '';
+  const queryForSnippet =
+    search.trim() || (selectedTopic !== 'all' && currentTopicObj?.keywords[0]) || '';
   const snippetData = extractShowNotesSnippet(episode.description, queryForSnippet);
+
   const hoverTimerRef = useRef<number | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const [swipeFeedback, setSwipeFeedback] = React.useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        onCloseMenu();
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+    };
+  }, [isMenuOpen, onCloseMenu]);
 
   const handlePointerEnter = () => {
     if (!onWarmEpisode || isCurrent) return;
@@ -145,7 +171,6 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
     if (!start || !onToggleQueue || e.changedTouches.length === 0) return;
     const dx = e.changedTouches[0].clientX - start.x;
     const dy = e.changedTouches[0].clientY - start.y;
-    // Quick deliberate swipe-right (>75px) on a card adds/removes from Up Next queue
     if (dx > 75 && Math.abs(dx) > Math.abs(dy) * 1.6) {
       onToggleQueue(episode);
       setSwipeFeedback(isQueued ? 'Removed from Up Next' : 'Added to Up Next');
@@ -153,276 +178,270 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
     }
   };
 
+  const cleanTitle = stripShowPrefix(episode.title);
+  const cleanDescription = cleanText(episode.description || '');
+  const formattedDate = episode.pubDate ? formatDate(episode.pubDate) : '';
+  const compactDuration = formatCompactDuration(episode.duration, episode.durationSeconds);
+
+  const inlineTag = episode.isBonus || episode.isSpecial
+    ? 'SPECIAL'
+    : episode.episodeNumber
+    ? `EP ${episode.episodeNumber}`
+    : null;
+
+  const metaParts: string[] = [];
+  if (formattedDate) metaParts.push(formattedDate);
+  if (compactDuration) metaParts.push(compactDuration);
+  if (listened) metaParts.push('Played');
+
+  const cornerClass = `${isFirst ? 'rounded-t-2xl' : ''} ${isLast ? 'rounded-b-2xl' : ''}`;
+
   return (
     <motion.article
-      layout="position"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
+      whileTap={{ scale: isMenuOpen ? 1 : 0.985 }}
+      transition={SPRING_TAP}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       onTouchStart={handleCardTouchStart}
       onTouchEnd={handleCardTouchEnd}
       onFocus={() => !isCurrent && onWarmEpisode?.(episode)}
-      className={`group bg-[#141414] hover:bg-[#1a1a1a] border rounded-2xl p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between gap-3 shadow-md select-none ${
-        isCurrent
-          ? isXButtonEp
-            ? 'border-[#ec4899] ring-1 ring-[#ec4899]/40'
-            : 'border-[#ef4444] ring-1 ring-[#ef4444]/40'
-          : 'border-white/10 hover:border-white/20'
+      className={`relative flex items-center gap-3.5 p-3 sm:p-3.5 hover:bg-[#19191C] active:bg-[#1E1E22] transition-colors select-none will-change-transform ${cornerClass} ${
+        isMenuOpen ? 'z-30' : 'z-0'
       }`}
     >
-      {swipeFeedback && (
-        <div className="text-[11px] font-mono font-bold uppercase text-[#facc15]">
-          {swipeFeedback}
-        </div>
-      )}
-      {/* Main Card Content Row */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        {/* Left: Thumbnail + Play Overlay */}
-        <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1 w-full">
-          {/* Rounded Artwork Thumbnail */}
-          <div className="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-white/10 shadow-md bg-neutral-900">
-            <img
-              src={getArtworkUrl(episode.imageUrl || artworkFallback)}
-              alt={episode.title}
-              className="w-full h-full object-cover transition-transform group-hover:scale-105"
-              onError={handleImageError}
-              referrerPolicy="no-referrer"
-            />
+      {/* Left: Compact Square Artwork */}
+      <button
+        type="button"
+        onClick={() => onOpenEpisode(episode)}
+        className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#242426] bg-[#0B0B0C] shrink-0 cursor-pointer"
+        aria-label={`View details for ${cleanTitle}`}
+      >
+        <img
+          src={getArtworkUrl(episode.imageUrl || artworkFallback)}
+          alt={cleanTitle}
+          className="w-full h-full object-cover"
+          onError={handleImageError}
+          referrerPolicy="no-referrer"
+        />
+      </button>
 
-            <div
-              className={`absolute inset-0 flex items-center justify-center transition-all ${
-                isCurrent
-                  ? 'bg-black/60 opacity-100'
-                  : 'bg-black/40 opacity-0 group-hover:opacity-100'
-              }`}
-            >
-              <ComedyPlayButton
-                size="sm"
-                variant={isXButtonEp ? 'pink' : 'red'}
-                isPlaying={isEpPlaying}
-                isBuffering={isEpBuffering}
-                onClick={onPlay}
-                title={isEpBuffering ? 'Connecting...' : isEpPlaying ? 'Pause' : 'Play Episode'}
-                ariaLabel={isEpPlaying ? 'Pause' : 'Play Episode'}
+      {/* Middle: Title, 1-line Description & Plain Metadata */}
+      <button
+        type="button"
+        onClick={() => onOpenEpisode(episode)}
+        className="min-w-0 flex-1 text-left cursor-pointer"
+      >
+        {swipeFeedback && (
+          <p className="text-[11px] font-semibold text-[#FACC15] mb-0.5">{swipeFeedback}</p>
+        )}
+
+        <h3
+          className={`text-sm sm:text-[15px] font-bold tracking-tight truncate leading-snug ${
+            isCurrent
+              ? isXButtonEp
+                ? 'text-[#EC4899]'
+                : 'text-[#FACC15]'
+              : 'text-white'
+          }`}
+          title={cleanTitle}
+        >
+          {cleanTitle}
+        </h3>
+
+        <p className="text-xs text-zinc-400 truncate mt-0.5">
+          {snippetData.isMatched ? (
+            <span className="text-zinc-300">
+              <HighlightedSnippet
+                snippet={snippetData.snippet}
+                highlight={snippetData.matchedText || search}
               />
-            </div>
-          </div>
-
-          {/* Title, Metadata & Topic Tags */}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              {episode.episodeNumber && (
-                <span
-                  className={`text-[10px] font-mono font-bold uppercase text-white px-2 py-0.5 rounded-full shadow-sm ${
-                    isXButtonEp ? 'bg-[#ec4899]' : 'bg-[#ef4444]'
-                  }`}
-                >
-                  {isXButtonEp ? `XB #${episode.episodeNumber}` : `EP #${episode.episodeNumber}`}
-                </span>
-              )}
-              {episode.isBonus && (
-                <span className="text-[10px] font-heading font-black uppercase bg-[#facc15] text-black px-2 py-0.5 rounded-full">
-                  Special
-                </span>
-              )}
-              {listened && (
-                <span className="text-[10px] text-zinc-400 font-mono flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded-full">
-                  <Check className="w-3 h-3 text-[#facc15]" /> Played
-                </span>
-              )}
-
-              {/* Show Notes Detected Topic Badges */}
-              {detectedTopics.slice(0, 2).map((top) => (
-                <button
-                  type="button"
-                  key={top.id}
-                  onClick={() => onSelectTopic(top.id)}
-                  className="text-[10px] font-heading font-bold uppercase bg-white/5 text-zinc-300 hover:text-white hover:bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10 transition-colors flex items-center gap-1 cursor-pointer"
-                  title={`Filter episodes by ${top.label}`}
-                >
-                  <span>{top.emoji}</span>
-                  <span>{top.shortLabel}</span>
-                </button>
-              ))}
-            </div>
-
-            <h3
-              onClick={() => onOpenEpisode(episode)}
-              className={`font-heading font-black text-base sm:text-lg uppercase tracking-tight truncate cursor-pointer transition-colors leading-tight ${
-                isCurrent
-                  ? isXButtonEp
-                    ? 'text-[#ec4899]'
-                    : 'text-[#ef4444]'
-                  : 'text-white hover:text-neutral-300'
-              }`}
-              title={episode.title}
-            >
-              {episode.title}
-            </h3>
-
-            {/* Snippet / Description Preview */}
-            <p className="text-xs text-zinc-400 line-clamp-1 mt-0.5">
-              {snippetData.isMatched ? (
-                <span className="text-zinc-300">
-                  <span className="text-[#facc15] font-semibold mr-1">
-                    Show notes match:
-                  </span>
-                  <HighlightedSnippet
-                    snippet={snippetData.snippet}
-                    highlight={snippetData.matchedText || search}
-                  />
-                </span>
-              ) : (
-                episode.description.replace(/<[^>]*>?/gm, '')
-              )}
-            </p>
-
-            <div className="flex items-center gap-3 text-[11px] text-zinc-400 mt-1.5 font-mono">
-              <span className="flex items-center gap-1">
-                <Calendar className="w-3 h-3 text-zinc-500" />
-                {episode.pubDate ? formatDate(episode.pubDate) : 'Archive'}
-              </span>
-              {episode.duration && (
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-zinc-500" />
-                  {episode.duration}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Right Actions: Play, Action Arrow Button, Favorite, Notes */}
-        <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-          {/* Quick Play CTA */}
-          <button
-            type="button"
-            onClick={onPlay}
-            className={`px-3.5 py-2 rounded-full font-heading font-black text-xs uppercase tracking-tight flex items-center gap-1.5 transition-all cursor-pointer ${
-              isCurrent
-                ? isXButtonEp
-                  ? 'bg-[#ec4899] text-white shadow-md'
-                  : 'bg-[#ef4444] text-white shadow-md'
-                : 'bg-white/10 hover:bg-white/20 text-white'
-            }`}
-          >
-            {isEpBuffering ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : isEpPlaying ? (
-              <Pause className="w-3.5 h-3.5" />
-            ) : (
-              <Play className="w-3.5 h-3.5" />
-            )}
-            <span>{isEpBuffering ? 'Loading' : isEpPlaying ? 'Pause' : 'Play'}</span>
-          </button>
-
-          {/* Add to Up Next Queue Button */}
-          {onToggleQueue && (
-            <button
-              type="button"
-              onClick={() => onToggleQueue(episode)}
-              className={`w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                isQueued
-                  ? isXButtonEp
-                    ? 'bg-[#ec4899]/25 text-[#f472b6]'
-                    : 'bg-[#facc15]/25 text-[#facc15]'
-                  : 'bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white'
-              }`}
-              title={isQueued ? 'In Up Next Queue (tap to remove)' : 'Add to Up Next Queue'}
-              aria-label={isQueued ? 'Remove from Up Next Queue' : 'Add to Up Next Queue'}
-            >
-              {isQueued ? <ListCheck className="w-4 h-4" /> : <ListPlus className="w-4 h-4" />}
-            </button>
+            </span>
+          ) : (
+            cleanDescription || 'Episode details'
           )}
+        </p>
 
-          {/* Favorite Button */}
-          <button
-            type="button"
-            onClick={() => onToggleFavorite(episode.id)}
-            className={`w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-              favorited
-                ? isXButtonEp
-                  ? 'bg-[#ec4899]/20 text-[#ec4899]'
-                  : 'bg-[#ef4444]/20 text-[#ef4444]'
-                : 'bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white'
-            }`}
-            title={favorited ? 'Favorited' : 'Bookmark Episode'}
-            aria-label="Bookmark episode"
-          >
-            <Heart className={`w-4 h-4 ${favorited ? 'fill-current' : ''}`} />
-          </button>
+        <p className="text-[11px] text-zinc-500 mt-1 truncate tabular-nums">
+          {inlineTag && (
+            <>
+              <span className="text-zinc-400 font-semibold">{inlineTag}</span>
+              {metaParts.length > 0 && ' · '}
+            </>
+          )}
+          {metaParts.join(' · ')}
+        </p>
+      </button>
 
-          {/* Download Offline Button */}
-          <button
-            type="button"
-            onClick={() => onDownloadOffline(episode)}
-            disabled={isDownloading}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-              isOffline
-                ? 'bg-[#facc15] text-black font-bold'
-                : 'bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white'
-            }`}
-            title={isOffline ? 'Downloaded offline' : 'Download for offline playback'}
-            aria-label="Download for offline playback"
-          >
-            {isDownloading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-[#facc15]" />
-            ) : isOffline ? (
-              <HardDriveDownload className="w-4 h-4" />
-            ) : (
-              <Download className="w-4 h-4" />
-            )}
-          </button>
-
-          {/* Toggle Notes expansion */}
-          <button
-            type="button"
-            onClick={() => onToggleNotes(episode.id)}
-            className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-            title={isNotesExpanded ? 'Hide show notes' : 'View show notes preview'}
-            aria-label="Toggle show notes preview"
-          >
-            <FileText className="w-4 h-4" />
-          </button>
-
-          {/* Signature Circular Action Arrow Button */}
-          <ActionArrowButton
-            theme="light"
-            size="sm"
-            title="Open Episode Full View"
-            onClick={() => onOpenEpisode(episode)}
+      {/* Right: Single Play Button + Compact More (...) Menu */}
+      <div className="flex items-center gap-1.5 shrink-0">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_TAP}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPlay();
+          }}
+          aria-label={isEpPlaying ? `Pause ${cleanTitle}` : `Play ${cleanTitle}`}
+          title={isEpBuffering ? 'Connecting...' : isEpPlaying ? 'Pause' : 'Play Episode'}
+          className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer will-change-transform ${
+            isCurrent
+              ? isXButtonEp
+                ? 'bg-[#EC4899] text-white'
+                : 'bg-[#FACC15] text-black'
+              : 'bg-white/10 hover:bg-white/15 text-white'
+          }`}
+        >
+          <AnimatedPlayPauseIcon
+            isPlaying={isEpPlaying}
+            isBuffering={isEpBuffering}
+            iconClassName="w-4 h-4"
           />
+        </motion.button>
+
+        {/* Compact More (...) Menu */}
+        <div ref={menuContainerRef} className="relative" data-no-swipe="true">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_TAP}
+            onClick={(e) => {
+              e.stopPropagation();
+              triggerHaptic(6);
+              onToggleMenu();
+            }}
+            aria-label={`More options for ${cleanTitle}`}
+            aria-expanded={isMenuOpen}
+            aria-haspopup="menu"
+            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+              isMenuOpen
+                ? 'bg-white/15 text-white'
+                : 'text-zinc-400 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <MoreHorizontal className="w-4 h-4" />
+          </motion.button>
+
+          <AnimatePresence>
+            {isMenuOpen && (
+              <motion.div
+                role="menu"
+                initial={{ opacity: 0, scale: 0.95, y: openMenuUpward ? 6 : -6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: openMenuUpward ? 6 : -6 }}
+                transition={{ duration: 0.16, ease: EASE_SNAPPY }}
+                onClick={(e) => e.stopPropagation()}
+                className={`absolute right-0 w-48 rounded-xl bg-[#141416] border border-[#242426] shadow-2xl py-1 z-40 divide-y divide-[#242426] ${
+                  openMenuUpward ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right'
+                }`}
+              >
+                <div className="py-0.5">
+                  {onToggleQueue && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        triggerHaptic(8);
+                        onToggleQueue(episode);
+                        onCloseMenu();
+                      }}
+                      className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/5 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer"
+                    >
+                      {isQueued ? (
+                        <ListCheck className="w-4 h-4 text-[#FACC15] shrink-0" />
+                      ) : (
+                        <ListPlus className="w-4 h-4 text-zinc-400 shrink-0" />
+                      )}
+                      <span>{isQueued ? 'Remove from Queue' : 'Add to Queue'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      triggerHaptic(8);
+                      onToggleFavorite(episode.id);
+                      onCloseMenu();
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/5 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer"
+                  >
+                    <Heart
+                      className={`w-4 h-4 shrink-0 ${
+                        favorited ? 'fill-current text-[#FACC15]' : 'text-zinc-400'
+                      }`}
+                    />
+                    <span>{favorited ? 'Remove Favourite' : 'Favourite'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={isDownloading}
+                    onClick={() => {
+                      triggerHaptic(8);
+                      onDownloadOffline(episode);
+                      if (!isDownloading) onCloseMenu();
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/5 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {isDownloading ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#FACC15] shrink-0" />
+                    ) : isOffline ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#FACC15] shrink-0" />
+                    ) : (
+                      <Download className="w-4 h-4 text-zinc-400 shrink-0" />
+                    )}
+                    <span className="tabular-nums">
+                      {isDownloading
+                        ? `Downloading ${downloadProgress}%`
+                        : isOffline
+                        ? 'Remove Download'
+                        : 'Download Offline'}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="py-0.5">
+                  {onToggleListened && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        triggerHaptic(6);
+                        onToggleListened(episode.id);
+                        onCloseMenu();
+                      }}
+                      className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/5 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer"
+                    >
+                      <Check
+                        className={`w-4 h-4 shrink-0 ${
+                          listened ? 'text-[#FACC15]' : 'text-zinc-400'
+                        }`}
+                      />
+                      <span>{listened ? 'Mark as Unplayed' : 'Mark as Played'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      triggerHaptic(6);
+                      onCloseMenu();
+                      onOpenEpisode(episode);
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/5 hover:text-white flex items-center gap-2.5 transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4 text-zinc-400 shrink-0" />
+                    <span>Show Notes</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
-
-      {/* Expandable Notes Preview */}
-      <AnimatePresence>
-        {isNotesExpanded && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="pt-3 border-t border-white/10 overflow-hidden"
-          >
-            <div className="bg-black/40 rounded-xl p-4 text-xs text-zinc-300 leading-relaxed font-sans border border-white/5">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-heading font-black uppercase text-[10px] text-[#facc15]">
-                  FULL SHOW NOTES
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onOpenEpisode(episode)}
-                  className="text-[10px] text-white hover:underline font-bold"
-                >
-                  Open Dedicated Page ↗
-                </button>
-              </div>
-              <p className="whitespace-pre-line">{episode.description.replace(/<[^>]*>?/gm, '')}</p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </motion.article>
   );
 });

@@ -8,8 +8,9 @@ import {
   formatBytes,
   downloadEpisodeForOffline,
   StorageQuotaInfo,
-  DownloadedEpisodeMetadata
+  DownloadedEpisodeMetadata,
 } from '../utils/offlineStorage';
+import { stripShowPrefix } from '../utils/format';
 import { triggerHaptic } from '../utils/haptics';
 import {
   HardDrive,
@@ -17,14 +18,13 @@ import {
   X,
   Play,
   Download,
-  AlertTriangle,
   CheckCircle2,
   Loader2,
-  Database,
   ArrowDownToLine,
-  RefreshCw
+  RefreshCw,
 } from 'lucide-react';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { SPRING_SHEET, SPRING_TAP } from './MotionPrimitives';
 
 interface StorageManagerModalProps {
   isOpen: boolean;
@@ -55,7 +55,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
 
   const modalRef = useModalA11y<HTMLDivElement>({
     isOpen,
-    onClose
+    onClose,
   });
 
   const loadStorageData = async () => {
@@ -63,7 +63,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
     try {
       const [quotaInfo, details] = await Promise.all([
         getStorageQuotaInfo(),
-        getAllOfflineEpisodesDetails()
+        getAllOfflineEpisodesDetails(),
       ]);
       setQuota(quotaInfo);
       setDownloadedEpisodes(details);
@@ -113,12 +113,11 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
     setIsBulkDownloading(true);
 
     try {
-      // Find up to 3 episodes not yet downloaded
       const downloadedIds = new Set(downloadedEpisodes.map((d) => d.id));
       const candidates = playlist.filter((ep) => !downloadedIds.has(ep.id)).slice(0, 3);
 
       if (candidates.length === 0) {
-        setBulkDownloadStatus('All available episodes are already cached!');
+        setBulkDownloadStatus('All available episodes are already cached.');
         setTimeout(() => setBulkDownloadStatus(null), 3000);
         setIsBulkDownloading(false);
         return;
@@ -126,7 +125,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
 
       for (let i = 0; i < candidates.length; i++) {
         const ep = candidates[i];
-        setBulkDownloadStatus(`Downloading (${i + 1}/${candidates.length}): ${ep.title}`);
+        setBulkDownloadStatus(`Downloading (${i + 1}/${candidates.length}): ${stripShowPrefix(ep.title)}`);
         await downloadEpisodeForOffline(ep, (pct) => {
           setBulkProgress(Math.round(((i + pct / 100) / candidates.length) * 100));
         });
@@ -134,7 +133,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
 
       await refreshOfflineIds();
       await loadStorageData();
-      setBulkDownloadStatus(`Successfully cached ${candidates.length} episodes!`);
+      setBulkDownloadStatus(`Cached ${candidates.length} episodes for offline listening.`);
       setTimeout(() => setBulkDownloadStatus(null), 3500);
     } catch (err: any) {
       console.error('Bulk download error:', err);
@@ -148,236 +147,277 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
 
   if (!isOpen) return null;
 
+  const usageScale = Math.min(1, Math.max(0.02, (quota?.percentageUsed || 0) / 100));
+
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
+      <motion.div
+        data-no-swipe="true"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.18 }}
+        className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 backdrop-blur-sm"
+        onClick={onClose}
+      >
         <motion.div
           ref={modalRef}
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-xl max-h-[90vh] bg-[#121520] border border-zinc-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-zinc-100"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="storage-sheet-title"
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%' }}
+          transition={SPRING_SHEET}
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-xl bg-[#0B0B0C] border-t border-x border-[#242426] rounded-t-2xl flex flex-col max-h-[88vh] overflow-hidden text-white"
         >
-          {/* Header */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800 bg-[#0e111a]/80 shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-red-950/80 border border-red-800/60 flex items-center justify-center text-red-400">
-                <Database className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-                  <span>Offline Storage & Downloads</span>
-                </h2>
-                <p className="text-xs text-zinc-400">Device storage and offline episode management</p>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
-              aria-label="Close dialog"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          {/* Grab Handle */}
+          <div className="pt-2.5 pb-1 flex justify-center shrink-0">
+            <div className="w-9 h-1 rounded-full bg-white/20" />
           </div>
 
-          {/* Modal Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {/* Clean Header */}
+          <div className="px-5 pt-2 pb-3.5 border-b border-[#242426] flex items-center justify-between shrink-0">
+            <h2 id="storage-sheet-title" className="text-base font-bold text-white tracking-tight">
+              Offline Downloads
+            </h2>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_TAP}
+              onClick={onClose}
+              className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              aria-label="Close Offline Downloads"
+            >
+              <X className="w-4 h-4" />
+            </motion.button>
+          </div>
+
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
             {/* Storage Quota Card */}
-            <div className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-3">
+            <div className="p-4 rounded-xl bg-[#141416] border border-[#242426] space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-400 flex items-center gap-1.5">
-                  <HardDrive className="w-4 h-4 text-zinc-300" />
-                  <span>Device Headroom</span>
+                <span className="text-zinc-400 flex items-center gap-1.5 font-medium">
+                  <HardDrive className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>Device Storage</span>
                 </span>
-                <span className="font-mono font-medium text-zinc-200">
+                <span className="font-semibold text-zinc-200 tabular-nums">
                   {quota ? `${formatBytes(quota.usageBytes)} / ${formatBytes(quota.quotaBytes)}` : 'Estimating...'}
                 </span>
               </div>
 
-              {/* Progress bar */}
-              <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-[#242426] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-red-600 to-yellow-400 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.max(2, quota?.percentageUsed || 0)}%` }}
+                  className="h-full w-full bg-[#FACC15] rounded-full origin-left transition-transform duration-300"
+                  style={{ transform: `scaleX(${usageScale})` }}
                 />
               </div>
 
-              {/* Breakdown */}
-              <div className="flex items-center justify-between text-xs text-zinc-400 pt-1">
+              <div className="flex items-center justify-between text-xs text-zinc-400 tabular-nums">
                 <span>
-                  Cached Podcast Audio:{' '}
-                  <strong className="text-zinc-100 font-mono font-semibold">
+                  Audio cached:{' '}
+                  <strong className="text-white font-semibold">
                     {quota ? formatBytes(quota.episodesSizeBytes) : '0 B'}
                   </strong>
                 </span>
                 <span>
-                  Saved Episodes:{' '}
-                  <strong className="text-zinc-100 font-mono font-semibold">
+                  Saved:{' '}
+                  <strong className="text-white font-semibold">
                     {quota ? quota.episodesCount : 0}
                   </strong>
                 </span>
               </div>
             </div>
 
-            {/* Smart Auto-Download Settings */}
-            <div className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-100">
-                    Smart Auto-Download
-                  </h3>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Keep latest X Button episodes ready offline automatically
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic(10);
-                    updateAutoDownloadSettings({ enabled: !autoDownloadSettings.enabled });
-                  }}
-                  aria-label="Toggle Smart Auto-Download"
-                  className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
-                    autoDownloadSettings.enabled ? 'bg-[#ec4899] justify-end' : 'bg-zinc-700 justify-start'
-                  }`}
-                >
-                  <span className="w-5 h-5 rounded-full bg-white shadow" />
-                </button>
-              </div>
-
-              {autoDownloadSettings.enabled && (
-                <div className="pt-2 border-t border-zinc-800 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-zinc-300">Keep latest episodes cached</span>
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3].map((count) => (
-                        <button
-                          key={count}
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic(8);
-                            updateAutoDownloadSettings({ maxEpisodes: count });
-                          }}
-                          className={`w-9 h-8 rounded-lg font-mono text-xs font-bold cursor-pointer transition-colors ${
-                            autoDownloadSettings.maxEpisodes === count
-                              ? 'bg-[#ec4899] text-white'
-                              : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                          }`}
-                        >
-                          {count}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-zinc-300">Wi-Fi only (skip on cellular)</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic(8);
-                        updateAutoDownloadSettings({ wifiOnly: !autoDownloadSettings.wifiOnly });
-                      }}
-                      className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center cursor-pointer ${
-                        autoDownloadSettings.wifiOnly ? 'bg-[#facc15] justify-end' : 'bg-zinc-700 justify-start'
-                      }`}
-                      aria-label="Toggle Wi-Fi only auto-download"
-                    >
-                      <span className="w-4 h-4 rounded-full bg-black shadow" />
-                    </button>
-                  </div>
-
-                  {isAutoDownloading && (
-                    <p className="text-[11px] font-mono text-[#f472b6] flex items-center gap-1.5">
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                      <span>Caching latest X Button episodes in background...</span>
+            {/* Smart Auto-Download Grouped Container */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-zinc-400">Auto-Download</p>
+              <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+                <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-white">Smart Auto-Download</p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Keep latest X Button episodes ready offline
                     </p>
-                  )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(10);
+                      updateAutoDownloadSettings({ enabled: !autoDownloadSettings.enabled });
+                    }}
+                    aria-label="Toggle Smart Auto-Download"
+                    className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
+                      autoDownloadSettings.enabled ? 'bg-[#FACC15] justify-end' : 'bg-[#27272A] justify-start'
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-full transition-colors ${
+                        autoDownloadSettings.enabled ? 'bg-black' : 'bg-zinc-400'
+                      }`}
+                    />
+                  </button>
                 </div>
-              )}
 
-              <div className="pt-2 border-t border-zinc-800 flex items-center justify-between gap-2 text-xs">
-                <span className="text-zinc-300">Auto-delete download after finished</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic(8);
-                    updateAutoDownloadSettings({
-                      autoDeleteFinished: !autoDownloadSettings.autoDeleteFinished,
-                    });
-                  }}
-                  className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center cursor-pointer ${
-                    autoDownloadSettings.autoDeleteFinished ? 'bg-[#facc15] justify-end' : 'bg-zinc-700 justify-start'
-                  }`}
-                  aria-label="Toggle auto-delete after finished"
-                >
-                  <span className="w-4 h-4 rounded-full bg-black shadow" />
-                </button>
+                {autoDownloadSettings.enabled && (
+                  <>
+                    <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+                      <span className="text-xs text-zinc-300">Keep latest episodes</span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3].map((count) => (
+                          <motion.button
+                            key={count}
+                            type="button"
+                            whileTap={{ scale: 0.94 }}
+                            transition={SPRING_TAP}
+                            onClick={() => {
+                              triggerHaptic(8);
+                              updateAutoDownloadSettings({ maxEpisodes: count });
+                            }}
+                            className={`w-9 h-8 rounded-lg text-xs font-bold cursor-pointer transition-colors tabular-nums ${
+                              autoDownloadSettings.maxEpisodes === count
+                                ? 'bg-[#FACC15] text-black'
+                                : 'bg-[#0B0B0C] text-zinc-400 border border-[#242426] hover:text-white'
+                            }`}
+                          >
+                            {count}
+                          </motion.button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+                      <span className="text-xs text-zinc-300">Wi-Fi only</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic(8);
+                          updateAutoDownloadSettings({ wifiOnly: !autoDownloadSettings.wifiOnly });
+                        }}
+                        className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
+                          autoDownloadSettings.wifiOnly ? 'bg-[#FACC15] justify-end' : 'bg-[#27272A] justify-start'
+                        }`}
+                        aria-label="Toggle Wi-Fi only auto-download"
+                      >
+                        <span
+                          className={`w-5 h-5 rounded-full transition-colors ${
+                            autoDownloadSettings.wifiOnly ? 'bg-black' : 'bg-zinc-400'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+                  <span className="text-xs text-zinc-300">Remove download after finished</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(8);
+                      updateAutoDownloadSettings({
+                        autoDeleteFinished: !autoDownloadSettings.autoDeleteFinished,
+                      });
+                    }}
+                    className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
+                      autoDownloadSettings.autoDeleteFinished ? 'bg-[#FACC15] justify-end' : 'bg-[#27272A] justify-start'
+                    }`}
+                    aria-label="Toggle auto-delete after finished"
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-full transition-colors ${
+                        autoDownloadSettings.autoDeleteFinished ? 'bg-black' : 'bg-zinc-400'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
+
+              {isAutoDownloading && (
+                <p className="text-[11px] text-[#FACC15] flex items-center gap-1.5 pt-0.5">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Caching latest episodes in background...</span>
+                </p>
+              )}
             </div>
 
-            {/* Quick Actions (Bulk Download / Clear) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
+            {/* Quick Actions */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING_TAP}
                 onClick={handleBulkDownloadRecent}
                 disabled={isBulkDownloading}
-                className="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                className="min-h-[42px] px-3.5 py-2.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-black text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isBulkDownloading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin text-red-400" />
-                    <span>Caching ({bulkProgress}%)...</span>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="tabular-nums">Caching ({bulkProgress}%)...</span>
                   </>
                 ) : (
                   <>
-                    <ArrowDownToLine className="w-4 h-4 text-red-400" />
-                    <span>Download Next 3 Episodes</span>
+                    <ArrowDownToLine className="w-4 h-4" />
+                    <span>Download Next 3</span>
                   </>
                 )}
-              </button>
+              </motion.button>
 
               {showClearConfirm ? (
                 <div className="flex items-center gap-2">
-                  <button
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING_TAP}
                     onClick={handleClearAll}
-                    className="flex-1 px-3 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-colors cursor-pointer"
+                    className="flex-1 min-h-[42px] px-3 py-2.5 rounded-xl bg-white text-black hover:bg-zinc-200 text-xs font-bold transition-colors cursor-pointer"
                   >
-                    Confirm Delete All
-                  </button>
+                    Confirm Clear
+                  </motion.button>
                   <button
+                    type="button"
                     onClick={() => setShowClearConfirm(false)}
-                    className="px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium cursor-pointer"
+                    className="min-h-[42px] px-3 py-2.5 rounded-xl bg-[#141416] border border-[#242426] hover:bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
                 </div>
               ) : (
-                <button
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  transition={SPRING_TAP}
                   onClick={() => setShowClearConfirm(true)}
                   disabled={downloadedEpisodes.length === 0}
-                  className="px-3.5 py-2.5 rounded-xl bg-red-950/40 hover:bg-red-950/70 text-red-300 border border-red-900/40 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
+                  className="min-h-[42px] px-3.5 py-2.5 rounded-xl bg-[#141416] hover:bg-[#19191C] text-zinc-300 hover:text-white border border-[#242426] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
                 >
-                  <Trash2 className="w-4 h-4 text-red-400" />
+                  <Trash2 className="w-4 h-4 text-zinc-400" />
                   <span>Clear All Downloads</span>
-                </button>
+                </motion.button>
               )}
             </div>
 
-            {/* Status Toast Notification */}
+            {/* Status Notice */}
             {bulkDownloadStatus && (
-              <div className="p-2.5 rounded-xl bg-zinc-800/90 border border-zinc-700 text-xs text-zinc-200 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-yellow-400 shrink-0" />
+              <div className="p-3 rounded-xl bg-[#141416] border border-[#242426] text-xs text-zinc-200 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#FACC15] shrink-0" />
                 <span className="truncate">{bulkDownloadStatus}</span>
               </div>
             )}
 
             {/* Cached Episodes List */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
-                <span>Downloaded Episodes ({downloadedEpisodes.length})</span>
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span className="font-semibold tabular-nums">
+                  Saved Episodes ({downloadedEpisodes.length})
+                </span>
                 <button
+                  type="button"
                   onClick={loadStorageData}
-                  className="flex items-center gap-1 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  className="flex items-center gap-1 text-zinc-400 hover:text-white cursor-pointer transition-colors"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>Refresh</span>
@@ -385,20 +425,20 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
               </div>
 
               {loading ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-2 text-zinc-500 text-xs">
-                  <Loader2 className="w-6 h-6 animate-spin text-red-500" />
-                  <span>Scanning local audio store...</span>
+                <div className="py-10 flex flex-col items-center justify-center gap-2 text-zinc-500 text-xs">
+                  <Loader2 className="w-5 h-5 animate-spin text-[#FACC15]" />
+                  <span>Checking saved audio...</span>
                 </div>
               ) : downloadedEpisodes.length === 0 ? (
-                <div className="p-8 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-center space-y-2">
-                  <Download className="w-8 h-8 text-zinc-600 mx-auto" />
-                  <p className="text-xs font-medium text-zinc-300">No episodes downloaded yet</p>
-                  <p className="text-[11px] text-zinc-500 max-w-xs mx-auto">
-                    Download episodes from the Episode Archive to listen offline on flights, road trips, or without Wi-Fi.
+                <div className="p-7 rounded-xl bg-[#141416] border border-[#242426] text-center space-y-1.5">
+                  <Download className="w-6 h-6 text-zinc-500 mx-auto" />
+                  <p className="text-xs font-semibold text-zinc-200">No episodes downloaded yet</p>
+                  <p className="text-[11px] text-zinc-500 max-w-xs mx-auto leading-relaxed">
+                    Save episodes from the Archive to listen offline on flights or without Wi-Fi.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
                   {downloadedEpisodes.map((ep) => {
                     const isCurrentlyActive = currentEpisode?.id === ep.id;
                     const matchedEpisode = playlist.find((p) => p.id === ep.id);
@@ -406,48 +446,52 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                     return (
                       <div
                         key={ep.id}
-                        className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors ${
-                          isCurrentlyActive
-                            ? 'bg-red-950/30 border-red-800/60'
-                            : 'bg-zinc-900/80 hover:bg-zinc-900 border-zinc-800/80'
-                        }`}
+                        className="flex items-center justify-between gap-3 px-3.5 py-3 hover:bg-white/[0.02] transition-colors"
                       >
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-bold text-zinc-100 truncate">
-                            {ep.title}
+                          <h4
+                            className={`text-xs font-semibold truncate ${
+                              isCurrentlyActive ? 'text-[#FACC15]' : 'text-white'
+                            }`}
+                          >
+                            {stripShowPrefix(ep.title)}
                           </h4>
-                          <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
-                            <span className="font-mono text-yellow-400 font-medium">
-                              {formatBytes(ep.sizeBytes)}
-                            </span>
+                          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 mt-0.5 tabular-nums">
+                            <span className="text-zinc-300 font-medium">{formatBytes(ep.sizeBytes)}</span>
                             <span>·</span>
                             <span>{new Date(ep.downloadedAt).toLocaleDateString()}</span>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           {matchedEpisode && (
-                            <button
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.94 }}
+                              transition={SPRING_TAP}
                               onClick={() => {
                                 triggerHaptic(8);
                                 playEpisode(matchedEpisode, 0, 'archive');
                               }}
-                              className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                                 isCurrentlyActive && isPlaying
-                                  ? 'bg-red-600 text-white'
-                                  : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
+                                  ? 'bg-[#FACC15] text-black'
+                                  : 'bg-white/10 hover:bg-white/15 text-white'
                               }`}
                               title="Play Episode"
                               aria-label={`Play ${ep.title}`}
                             >
-                              <Play className="w-3.5 h-3.5 fill-current" />
-                            </button>
+                              <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                            </motion.button>
                           )}
 
-                          <button
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.94 }}
+                            transition={SPRING_TAP}
                             onClick={() => handleDeleteOne(ep.id)}
                             disabled={deletingId === ep.id}
-                            className="p-2 rounded-lg bg-zinc-800 hover:bg-red-950/80 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                            className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                             title="Delete downloaded audio"
                             aria-label={`Delete ${ep.title}`}
                           >
@@ -456,7 +500,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                             ) : (
                               <Trash2 className="w-3.5 h-3.5" />
                             )}
-                          </button>
+                          </motion.button>
                         </div>
                       </div>
                     );
@@ -464,20 +508,13 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                 </div>
               )}
             </div>
-          </div>
 
-          {/* Footer note */}
-          <div className="px-5 py-3 border-t border-zinc-800/80 bg-[#0c0e14] text-[11px] text-zinc-500 flex items-center justify-between">
-            <span>Audio files are stored locally in your browser's IndexedDB.</span>
-            <button
-              onClick={onClose}
-              className="font-semibold text-zinc-300 hover:text-white cursor-pointer"
-            >
-              Done
-            </button>
+            <p className="text-[11px] text-zinc-500 leading-relaxed">
+              Downloaded audio is stored locally on this device in browser storage.
+            </p>
           </div>
         </motion.div>
-      </div>
+      </motion.div>
     </AnimatePresence>
   );
 };
