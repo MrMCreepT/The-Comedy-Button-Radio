@@ -40,7 +40,9 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   const {
     currentEpisode,
     isPlaying,
+    isBuffering,
     playEpisode,
+    warmEpisode,
     togglePlay,
     toggleFavorite,
     isFavorite,
@@ -49,7 +51,10 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     isOfflineSaved,
     refreshOfflineIds,
     removeOfflineEpisode,
-    offlineDownloadedIds
+    offlineDownloadedIds,
+    addToQueue,
+    removeFromQueue,
+    isInQueue,
   } = useAudio();
 
   const [downloadingEpisodes, setDownloadingEpisodes] = useState<Record<string, number>>({});
@@ -185,6 +190,19 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     return filteredEpisodes.slice(start, start + itemsPerPage);
   }, [filteredEpisodes, currentPage, itemsPerPage]);
 
+  // Gently pre-warm the top 2 visible episodes on the current page so tapping Play skips Libsyn's cold-start delay
+  useEffect(() => {
+    if (paginatedEpisodes.length === 0) return;
+    const timer = window.setTimeout(() => {
+      paginatedEpisodes.slice(0, 2).forEach((ep) => {
+        if (ep.audioUrl) {
+          warmEpisode(ep, 0, 'metadata');
+        }
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [paginatedEpisodes, warmEpisode]);
+
   const handleResetAllFilters = () => {
     triggerHaptic(8);
     setSearch('');
@@ -198,7 +216,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8 select-none relative pb-28 sm:pb-32">
+    <div className="space-y-6 sm:space-y-8 select-none relative pb-36 sm:pb-40">
       {/* 1. ARCHIVE HEADER ROW */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -381,20 +399,31 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
           paginatedEpisodes.map((episode) => {
             const isCurrent = currentEpisode?.id === episode.id;
             const isEpPlaying = isCurrent && isPlaying;
+            const isEpBuffering = isCurrent && isBuffering;
             return (
               <EpisodeCard
                 key={episode.id}
                 episode={episode}
                 isCurrent={isCurrent}
                 isEpPlaying={isEpPlaying}
+                isEpBuffering={isEpBuffering}
                 favorited={isFavorite(episode.id)}
                 listened={isListened(episode.id)}
                 isNotesExpanded={expandedNotesEpisodeId === episode.id}
                 isOffline={isOfflineSaved(episode.id)}
                 isDownloading={downloadingEpisodes[episode.id] !== undefined}
                 downloadProgress={downloadingEpisodes[episode.id] || 0}
+                isQueued={isInQueue(episode.id)}
                 selectedTopic={selectedTopic}
                 search={search}
+                onWarmEpisode={(ep) => warmEpisode(ep, 0, 'auto')}
+                onToggleQueue={(ep) => {
+                  if (isInQueue(ep.id)) {
+                    removeFromQueue(ep.id);
+                  } else {
+                    addToQueue(ep);
+                  }
+                }}
                 onPlay={() => {
                   triggerHaptic(10);
                   if (isCurrent) {

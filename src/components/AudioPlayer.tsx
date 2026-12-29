@@ -41,6 +41,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
   const {
     currentEpisode,
     isPlaying,
+    isBuffering,
     currentTime,
     duration,
     playbackRate,
@@ -290,6 +291,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 <ComedyPlayButton
                   size="lg"
                   isPlaying={isPlaying}
+                  isBuffering={isBuffering}
                   onClick={togglePlay}
                   title={isPlaying ? 'Pause broadcast' : 'Press the Comedy Button to Play'}
                   ariaLabel={isPlaying ? 'Pause broadcast' : 'Play broadcast'}
@@ -639,6 +641,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
             <ComedyPlayButton
               size="sm"
               isPlaying={isPlaying}
+              isBuffering={isBuffering}
               onClick={togglePlay}
               title={isPlaying ? 'Pause' : 'Play'}
               ariaLabel={isPlaying ? 'Pause' : 'Play'}
@@ -670,6 +673,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 <ComedyPlayButton
                   size="sm"
                   isPlaying={isPlaying}
+                  isBuffering={isBuffering}
                   onClick={togglePlay}
                   title={isPlaying ? 'Pause' : 'Play'}
                   ariaLabel={isPlaying ? 'Pause' : 'Play'}
@@ -793,6 +797,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     <ComedyPlayButton
                       size="md"
                       isPlaying={isPlaying}
+                      isBuffering={isBuffering}
                       onClick={togglePlay}
                       title={isPlaying ? 'Pause broadcast' : 'Press the Comedy Button to Play'}
                       ariaLabel={isPlaying ? 'Pause broadcast' : 'Play broadcast'}

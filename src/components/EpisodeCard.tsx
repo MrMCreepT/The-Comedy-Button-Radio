@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Episode } from '../types';
 import { formatDate } from '../utils/format';
@@ -21,7 +21,9 @@ import {
   ChevronDown,
   ChevronUp,
   HardDriveDownload,
-  Loader2
+  Loader2,
+  ListPlus,
+  ListCheck
 } from 'lucide-react';
 import { ComedyPlayButton } from './ComedyPlayButton';
 
@@ -60,15 +62,19 @@ interface EpisodeCardProps {
   artworkFallback?: string;
   isCurrent: boolean;
   isEpPlaying: boolean;
+  isEpBuffering?: boolean;
   favorited: boolean;
   listened: boolean;
   isNotesExpanded: boolean;
   isOffline: boolean;
   isDownloading: boolean;
   downloadProgress: number;
+  isQueued?: boolean;
   selectedTopic: string;
   search: string;
   onPlay: () => void;
+  onWarmEpisode?: (episode: Episode) => void;
+  onToggleQueue?: (episode: Episode) => void;
   onOpenEpisode: (episode: Episode) => void;
   onToggleFavorite: (id: string) => void;
   onToggleNotes: (id: string) => void;
@@ -82,15 +88,19 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
   artworkFallback,
   isCurrent,
   isEpPlaying,
+  isEpBuffering = false,
   favorited,
   listened,
   isNotesExpanded,
   isOffline,
   isDownloading,
   downloadProgress,
+  isQueued = false,
   selectedTopic,
   search,
   onPlay,
+  onWarmEpisode,
+  onToggleQueue,
   onOpenEpisode,
   onToggleFavorite,
   onToggleNotes,
@@ -102,12 +112,57 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
   const currentTopicObj = SHOW_NOTES_TOPICS.find((t) => t.id === selectedTopic);
   const queryForSnippet = search.trim() || (selectedTopic !== 'all' && currentTopicObj?.keywords[0]) || '';
   const snippetData = extractShowNotesSnippet(episode.description, queryForSnippet);
+  const hoverTimerRef = useRef<number | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [swipeFeedback, setSwipeFeedback] = React.useState<string | null>(null);
+
+  const handlePointerEnter = () => {
+    if (!onWarmEpisode || isCurrent) return;
+    if (hoverTimerRef.current !== null) window.clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = window.setTimeout(() => {
+      onWarmEpisode(episode);
+      hoverTimerRef.current = null;
+    }, 80);
+  };
+
+  const handlePointerLeave = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
+
+  const handleCardTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (!isCurrent) onWarmEpisode?.(episode);
+    if (e.touches.length === 1) {
+      swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+  };
+
+  const handleCardTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || !onToggleQueue || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    // Quick deliberate swipe-right (>75px) on a card adds/removes from Up Next queue
+    if (dx > 75 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      onToggleQueue(episode);
+      setSwipeFeedback(isQueued ? 'Removed from Up Next' : 'Added to Up Next');
+      window.setTimeout(() => setSwipeFeedback(null), 1600);
+    }
+  };
 
   return (
     <motion.article
       layout="position"
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onTouchStart={handleCardTouchStart}
+      onTouchEnd={handleCardTouchEnd}
+      onFocus={() => !isCurrent && onWarmEpisode?.(episode)}
       className={`group bg-[#141414] hover:bg-[#1a1a1a] border rounded-2xl p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between gap-3 shadow-md select-none ${
         isCurrent
           ? isXButtonEp
@@ -116,6 +171,11 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
           : 'border-white/10 hover:border-white/20'
       }`}
     >
+      {swipeFeedback && (
+        <div className="text-[11px] font-mono font-bold uppercase text-[#facc15]">
+          {swipeFeedback}
+        </div>
+      )}
       {/* Main Card Content Row */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         {/* Left: Thumbnail + Play Overlay */}
@@ -141,8 +201,9 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
                 size="sm"
                 variant={isXButtonEp ? 'pink' : 'red'}
                 isPlaying={isEpPlaying}
+                isBuffering={isEpBuffering}
                 onClick={onPlay}
-                title={isEpPlaying ? 'Pause' : 'Play Episode'}
+                title={isEpBuffering ? 'Connecting...' : isEpPlaying ? 'Pause' : 'Play Episode'}
                 ariaLabel={isEpPlaying ? 'Pause' : 'Play Episode'}
               />
             </div>
@@ -246,15 +307,40 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
                 : 'bg-white/10 hover:bg-white/20 text-white'
             }`}
           >
-            {isEpPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            <span>{isEpPlaying ? 'Pause' : 'Play'}</span>
+            {isEpBuffering ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : isEpPlaying ? (
+              <Pause className="w-3.5 h-3.5" />
+            ) : (
+              <Play className="w-3.5 h-3.5" />
+            )}
+            <span>{isEpBuffering ? 'Loading' : isEpPlaying ? 'Pause' : 'Play'}</span>
           </button>
+
+          {/* Add to Up Next Queue Button */}
+          {onToggleQueue && (
+            <button
+              type="button"
+              onClick={() => onToggleQueue(episode)}
+              className={`w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                isQueued
+                  ? isXButtonEp
+                    ? 'bg-[#ec4899]/25 text-[#f472b6]'
+                    : 'bg-[#facc15]/25 text-[#facc15]'
+                  : 'bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white'
+              }`}
+              title={isQueued ? 'In Up Next Queue (tap to remove)' : 'Add to Up Next Queue'}
+              aria-label={isQueued ? 'Remove from Up Next Queue' : 'Add to Up Next Queue'}
+            >
+              {isQueued ? <ListCheck className="w-4 h-4" /> : <ListPlus className="w-4 h-4" />}
+            </button>
+          )}
 
           {/* Favorite Button */}
           <button
             type="button"
             onClick={() => onToggleFavorite(episode.id)}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
               favorited
                 ? isXButtonEp
                   ? 'bg-[#ec4899]/20 text-[#ec4899]'

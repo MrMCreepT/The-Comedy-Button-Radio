@@ -102,6 +102,41 @@ export function getEpisodeResumePointSync(episodeId: string): number | null {
 }
 
 /**
+ * Synchronously list all unfinished episode resume points from localStorage, newest first.
+ */
+export function getAllResumePointsSync(): PlaybackResumePoint[] {
+  const results: PlaybackResumePoint[] = [];
+  if (typeof window === 'undefined' || !window.localStorage) return results;
+  try {
+    const prefix = 'cb_resume_';
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix)) continue;
+      const episodeId = key.slice(prefix.length);
+      if (!episodeId) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw);
+        const currentTime = Number(parsed?.currentTime || 0);
+        const duration = Number(parsed?.duration || 0);
+        const updatedAt = Number(parsed?.updatedAt || 0);
+        if (currentTime > 5 && (duration === 0 || currentTime < duration - 15)) {
+          results.push({
+            episodeId,
+            currentTime,
+            duration,
+            updatedAt,
+          });
+        }
+      } catch {}
+    }
+    results.sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch {}
+  return results;
+}
+
+/**
  * Check if an episode is cached offline
  */
 export async function isEpisodeSavedOffline(episodeId: string): Promise<boolean> {
@@ -332,31 +367,32 @@ export async function getAllOfflineEpisodeIds(): Promise<string[]> {
 }
 
 /**
- * Save playback timestamp resume point locally (IndexedDB scrubbing cache)
+ * Save playback timestamp resume point locally (localStorage for instant sync + IndexedDB)
  */
 export async function saveEpisodeResumePoint(episodeId: string, currentTime: number, duration: number): Promise<void> {
   if (!episodeId || currentTime < 2) return;
+  const point: PlaybackResumePoint = {
+    episodeId,
+    currentTime: Math.floor(currentTime),
+    duration: Math.floor(duration),
+    updatedAt: Date.now()
+  };
+
+  // Always mirror in localStorage for instant 0ms Continue Listening & resume lookups
+  try {
+    localStorage.setItem(`cb_resume_${episodeId}`, JSON.stringify({
+      currentTime: point.currentTime,
+      duration: point.duration,
+      updatedAt: point.updatedAt
+    }));
+  } catch {}
+
   try {
     const db = await getDB();
     const transaction = db.transaction(RESUME_STORE_NAME, 'readwrite');
     const store = transaction.objectStore(RESUME_STORE_NAME);
-    const point: PlaybackResumePoint = {
-      episodeId,
-      currentTime: Math.floor(currentTime),
-      duration: Math.floor(duration),
-      updatedAt: Date.now()
-    };
     store.put(point);
-  } catch {
-    // Also save in localStorage as quick fallback
-    try {
-      localStorage.setItem(`cb_resume_${episodeId}`, JSON.stringify({
-        currentTime: Math.floor(currentTime),
-        duration: Math.floor(duration),
-        updatedAt: Date.now()
-      }));
-    } catch {}
-  }
+  } catch {}
 }
 
 /**

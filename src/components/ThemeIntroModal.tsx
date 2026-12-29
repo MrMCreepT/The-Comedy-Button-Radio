@@ -17,6 +17,8 @@ export interface ThemeIntroModalProps {
   isOpen: boolean;
   onClose: () => void;
   onEnterBroadcast?: () => void;
+  onStartBroadcastFadeIn?: () => void;
+  onBroadcastFadeProgress?: (gain: number) => void;
 }
 
 interface HostCredit {
@@ -131,6 +133,8 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
   isOpen,
   onClose,
   onEnterBroadcast,
+  onStartBroadcastFadeIn,
+  onBroadcastFadeProgress,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -180,13 +184,23 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const animFrameRef = useRef<number | null>(null);
+  const crossfadeStartedRef = useRef<boolean>(false);
+  const onStartBroadcastFadeInRef = useRef(onStartBroadcastFadeIn);
+  const onBroadcastFadeProgressRef = useRef(onBroadcastFadeProgress);
+  const onEnterBroadcastRef = useRef(onEnterBroadcast);
+
+  onStartBroadcastFadeInRef.current = onStartBroadcastFadeIn;
+  onBroadcastFadeProgressRef.current = onBroadcastFadeProgress;
+  onEnterBroadcastRef.current = onEnterBroadcast;
 
   useEffect(() => {
     if (isOpen) {
       triggerHaptic(12);
+      crossfadeStartedRef.current = false;
       const audio = audioRef.current;
       if (audio) {
         audio.currentTime = 0;
+        audio.volume = 1;
         audio.play().then(() => {
           setIsPlaying(true);
           setAutoplayBlocked(false);
@@ -199,6 +213,11 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
+        audioRef.current.volume = 1;
+      }
+      if (crossfadeStartedRef.current) {
+        onBroadcastFadeProgressRef.current?.(1);
+        crossfadeStartedRef.current = false;
       }
       setIsPlaying(false);
       setCurrentTime(0);
@@ -209,11 +228,41 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
   useEffect(() => {
     if (!isPlaying) return;
 
+    const FADE_WINDOW_SECONDS = 3.0;
+
     const tick = () => {
-      if (audioRef.current) {
-        const t = audioRef.current.currentTime;
+      const audio = audioRef.current;
+      if (audio) {
+        const t = audio.currentTime;
+        const totalDur =
+          audio.duration && Number.isFinite(audio.duration) && audio.duration > 4
+            ? audio.duration
+            : duration || 34.0;
+        const fadeStart = Math.max(0, totalDur - FADE_WINDOW_SECONDS);
+        const endTime = Math.max(fadeStart + 0.15, totalDur - 0.12);
+
         setCurrentTime(t);
-        if (t >= 33.95) {
+
+        if (t >= fadeStart) {
+          const progress = Math.max(0, Math.min(1, (t - fadeStart) / FADE_WINDOW_SECONDS));
+          // Smooth equal-power crossfade: intro dips gracefully while live stream swells in
+          const introVol = Math.cos(progress * Math.PI * 0.5);
+          const liveGain = Math.sin(progress * Math.PI * 0.5);
+
+          audio.volume = Math.max(0, Math.min(1, introVol));
+
+          if (autoStartRadio) {
+            if (!crossfadeStartedRef.current) {
+              crossfadeStartedRef.current = true;
+              onStartBroadcastFadeInRef.current?.();
+            }
+            onBroadcastFadeProgressRef.current?.(liveGain);
+          }
+        } else if (audio.volume !== 1) {
+          audio.volume = 1;
+        }
+
+        if (t >= endTime) {
           handleEnterApp(autoStartRadio);
           return;
         }
@@ -227,7 +276,7 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
         cancelAnimationFrame(animFrameRef.current);
       }
     };
-  }, [isPlaying, autoStartRadio]);
+  }, [isPlaying, autoStartRadio, duration]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -247,6 +296,11 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
     triggerHaptic(10);
     if (audioRef.current) {
       audioRef.current.pause();
+      audioRef.current.volume = 1;
+    }
+    if (crossfadeStartedRef.current) {
+      onBroadcastFadeProgress?.(1);
+      crossfadeStartedRef.current = false;
     }
     setIsPlaying(false);
     onClose();
@@ -256,10 +310,18 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
     triggerHaptic(14);
     if (audioRef.current) {
       audioRef.current.pause();
+      audioRef.current.volume = 1;
     }
+    const alreadyFadingIn = crossfadeStartedRef.current;
+    crossfadeStartedRef.current = false;
     setIsPlaying(false);
     onClose();
-    if ((forceRadio || autoStartRadio) && onEnterBroadcast) {
+
+    if (alreadyFadingIn) {
+      // Live radio is already playing and fading in; finish bringing it cleanly to 100%
+      onBroadcastFadeProgress?.(1);
+    } else if ((forceRadio || autoStartRadio) && onEnterBroadcast) {
+      onBroadcastFadeProgress?.(1);
       onEnterBroadcast();
     }
   };
@@ -292,6 +354,8 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
     triggerHaptic(10);
     const audio = audioRef.current;
     if (!audio) return;
+    crossfadeStartedRef.current = false;
+    audio.volume = 1;
     audio.currentTime = 0;
     setCurrentTime(0);
     audio.play().then(() => {
@@ -304,6 +368,11 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
     triggerHaptic(8);
     const audio = audioRef.current;
     if (!audio) return;
+    const totalDur = audio.duration && Number.isFinite(audio.duration) ? audio.duration : duration || 34.0;
+    if (time < totalDur - 3.0) {
+      crossfadeStartedRef.current = false;
+      audio.volume = 1;
+    }
     audio.currentTime = time;
     setCurrentTime(time);
     if (!isPlaying) {
@@ -416,15 +485,22 @@ export const ThemeIntroModal: React.FC<ThemeIntroModalProps> = ({
   );
   const currentIntertitle = INTERTITLES[activeIntertitleIdx];
 
-  const progressPercent = Math.min(100, (currentTime / (duration || 34.0)) * 100);
+  const totalIntroDuration = duration || 34.0;
+  const progressPercent = Math.min(100, (currentTime / totalIntroDuration) * 100);
+  // Gently dissolve the intro overlay over the final 1.2s as the live stream swells to full volume
+  const visualFadeStart = Math.max(0, totalIntroDuration - 1.2);
+  const modalOpacity =
+    isPlaying && currentTime >= visualFadeStart
+      ? Math.max(0, 1 - (currentTime - visualFadeStart) / 1.15)
+      : 1;
 
   return (
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
+        animate={{ opacity: modalOpacity }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.25 }}
+        transition={{ duration: 0.12 }}
         onDragOver={(e) => {
           e.preventDefault();
           e.stopPropagation();

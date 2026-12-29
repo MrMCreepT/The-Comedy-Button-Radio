@@ -1,16 +1,15 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
-import { Episode, ShowId } from '../types';
+import { Episode, ShowId, SavedMoment, AutoDownloadSettings } from '../types';
 import { computeClientStreamTimeline } from '../utils/timelineScheduler';
 import { getEpisodes, getStreamTimeline } from '../services/api';
 import { isNativeMobileApp } from '../services/rssClient';
-import { getArtworkUrl } from '../utils/assets';
 import { castService } from '../services/castService';
 import {
   getOfflineEpisodeBlob,
   getAllOfflineEpisodeIds,
   deleteOfflineEpisode,
+  downloadEpisodeForOffline,
   saveEpisodeResumePoint,
-  getEpisodeResumePoint,
   getEpisodeResumePointSync,
   clearEpisodeResumePoint
 } from '../utils/offlineStorage';
@@ -19,6 +18,33 @@ import { recordListeningIncrement, recordEpisodeCompleted } from '../utils/liste
 import { useSleepTimer } from '../hooks/useSleepTimer';
 import { useMediaSession } from '../hooks/useMediaSession';
 import { useAudioEffects } from '../hooks/useAudioEffects';
+
+const QUEUE_STORAGE_KEY = 'cb_up_next_queue_v1';
+const MOMENTS_STORAGE_KEY = 'cb_saved_moments_v1';
+const AUTO_DL_STORAGE_KEY = 'cb_auto_download_settings_v1';
+
+const DEFAULT_AUTO_DOWNLOAD: AutoDownloadSettings = {
+  enabled: false,
+  maxEpisodes: 2,
+  wifiOnly: true,
+  autoDeleteFinished: true,
+};
+
+function readShowSpeed(showId: ShowId): number {
+  try {
+    const perShow = localStorage.getItem(`cb_playback_rate_${showId}`);
+    if (perShow) {
+      const parsed = parseFloat(perShow);
+      if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2.5) return parsed;
+    }
+    const fallback = localStorage.getItem('cb_playback_rate');
+    if (fallback) {
+      const parsed = parseFloat(fallback);
+      if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2.5) return parsed;
+    }
+  } catch {}
+  return 1;
+}
 
 interface AudioContextType {
   currentEpisode: Episode | null;
@@ -35,12 +61,15 @@ interface AudioContextType {
   offlineDownloadedIds: Set<string>;
   playEpisode: (episode: Episode, startOffsetSeconds?: number, mode?: 'radio' | 'archive') => void;
   preloadEpisode: (episode: Episode, startOffsetSeconds?: number) => void;
+  warmEpisode: (episode: Episode, startOffsetSeconds?: number, priority?: 'auto' | 'metadata') => void;
   playNextEpisode: () => void;
   playPreviousEpisode: () => void;
   togglePlay: () => void;
+  pauseAudio: () => void;
   seek: (seconds: number) => void;
   skip: (seconds: number) => void;
-  setPlaybackRate: (rate: number) => void;
+  setPlaybackRate: (rate: number, showId?: ShowId) => void;
+  getShowPlaybackRate: (showId: ShowId) => number;
   setVolume: (volume: number) => void;
   toggleMute: () => void;
   toggleListened: (id: string) => void;
@@ -58,6 +87,33 @@ interface AudioContextType {
   setSleepTimer: (minutes: number | null) => void;
   voiceBoostEnabled: boolean;
   toggleVoiceBoost: () => boolean;
+  loudnessLevelingEnabled: boolean;
+  toggleLoudnessLeveling: () => boolean;
+  trimSilenceEnabled: boolean;
+  toggleTrimSilence: () => boolean;
+  isTrimmingSilence: boolean;
+  // Up Next Queue
+  queue: Episode[];
+  addToQueue: (episode: Episode) => void;
+  playNextInQueue: (episode: Episode) => void;
+  removeFromQueue: (episodeId: string) => void;
+  moveQueueItem: (fromIndex: number, toIndex: number) => void;
+  clearQueue: () => void;
+  isInQueue: (episodeId: string) => boolean;
+  // Saved Moments (Timestamp Bookmarks)
+  savedMoments: SavedMoment[];
+  saveMoment: (episode: Episode, timestampSeconds: number, note?: string) => SavedMoment;
+  deleteMoment: (momentId: string) => void;
+  updateMomentNote: (momentId: string, note: string) => void;
+  buildMomentShareUrl: (episode: Episode, timestampSeconds: number) => string;
+  // Continue Listening / Resume
+  resumeRevision: number;
+  dismissResumePoint: (episodeId: string) => Promise<void>;
+  // Smart Auto-Download
+  autoDownloadSettings: AutoDownloadSettings;
+  updateAutoDownloadSettings: (patch: Partial<AutoDownloadSettings>) => void;
+  isAutoDownloading: boolean;
+  // Modals
   isStatsModalOpen: boolean;
   openStatsModal: () => void;
   closeStatsModal: () => void;
@@ -68,7 +124,8 @@ interface AudioContextType {
   openStorageModal: () => void;
   closeStorageModal: () => void;
   playlist: Episode[];
-  startLiveRadio: (showId?: ShowId) => Promise<void>;
+  startLiveRadio: (showId?: ShowId, options?: { initialGain?: number }) => Promise<void>;
+  setCrossfadeGain: (gain: number) => void;
 }
 
 const AudioContext = createContext<AudioContextType | undefined>(undefined);
@@ -79,19 +136,51 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [playbackRate, setRate] = useState(() => {
-    try {
-      const saved = localStorage.getItem('cb_playback_rate');
-      return saved ? parseFloat(saved) : 1;
-    } catch {
-      return 1;
-    }
-  });
+  const [playbackRatesByShow, setPlaybackRatesByShow] = useState<Record<ShowId, number>>(() => ({
+    'comedy-button': readShowSpeed('comedy-button'),
+    'x-button': readShowSpeed('x-button'),
+  }));
+  const [playbackRate, setRate] = useState<number>(() => readShowSpeed('comedy-button'));
   const [volume, setVol] = useState(0.9);
   const [isMuted, setIsMuted] = useState(false);
   const [playMode, setPlayModeState] = useState<'radio' | 'archive'>('radio');
+  const [resumeRevision, setResumeRevision] = useState(0);
 
   const [offlineDownloadedIds, setOfflineDownloadedIds] = useState<Set<string>>(new Set());
+
+  const [queue, setQueue] = useState<Episode[]>(() => {
+    try {
+      const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+
+  const [savedMoments, setSavedMoments] = useState<SavedMoment[]>(() => {
+    try {
+      const raw = localStorage.getItem(MOMENTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+
+  const [autoDownloadSettings, setAutoDownloadSettings] = useState<AutoDownloadSettings>(() => {
+    try {
+      const raw = localStorage.getItem(AUTO_DL_STORAGE_KEY);
+      if (raw) {
+        return { ...DEFAULT_AUTO_DOWNLOAD, ...JSON.parse(raw) };
+      }
+    } catch {}
+    return DEFAULT_AUTO_DOWNLOAD;
+  });
+  const [isAutoDownloading, setIsAutoDownloading] = useState(false);
+  const [xButtonFeedLoadedTick, setXButtonFeedLoadedTick] = useState(0);
 
   const [listenedIds, setListenedIds] = useState<Set<string>>(() => {
     try {
@@ -124,17 +213,29 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [playlist, setPlaylistState] = useState<Episode[]>([]);
   const isPlayingRef = useRef(false);
   const playbackRateRef = useRef(playbackRate);
+  const playbackRatesByShowRef = useRef(playbackRatesByShow);
   const volumeRef = useRef(volume);
   const isMutedRef = useRef(isMuted);
+  const queueRef = useRef<Episode[]>(queue);
+  const autoDownloadSettingsRef = useRef<AutoDownloadSettings>(autoDownloadSettings);
+  const autoDownloadRunningRef = useRef(false);
   const loadSequenceRef = useRef(0);
   const autoplayPendingRef = useRef(false);
   const errorRetriedSeqRef = useRef<number | null>(null);
   const preloadedEpisodeIdRef = useRef<string | null>(null);
-  const voiceBoostEnabledRef = useRef(false);
+  const warmPoolRef = useRef<Map<string, { audio: HTMLAudioElement; priority: 'metadata' | 'auto'; offset: number }>>(new Map());
+  const attachAudioElementRef = useRef<((el: HTMLAudioElement) => () => void) | null>(null);
+  const detachCurrentAudioRef = useRef<(() => void) | null>(null);
+  const nextWarmTimeoutRef = useRef<number | null>(null);
+  const anyDspEnabledRef = useRef(false);
   const offlineDownloadedIdsRef = useRef<Set<string>>(new Set());
+  const listenedIdsRef = useRef<Set<string>>(listenedIds);
   const lastResumeSaveTimeRef = useRef<number>(0);
   const lastStatsRecordTimeRef = useRef<number>(0);
   const preDuckVolumeRef = useRef<number | null>(null);
+  const fadeGainRef = useRef<number>(1);
+  const prewarmedEndForIdRef = useRef<string | null>(null);
+  const completedIdRef = useRef<string | null>(null);
 
   // Modals state
   const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
@@ -153,14 +254,29 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   playModeRef.current = playMode;
   isPlayingRef.current = isPlaying;
   playbackRateRef.current = playbackRate;
+  playbackRatesByShowRef.current = playbackRatesByShow;
   volumeRef.current = volume;
   isMutedRef.current = isMuted;
+  queueRef.current = queue;
+  autoDownloadSettingsRef.current = autoDownloadSettings;
+  listenedIdsRef.current = listenedIds;
 
-  const { voiceBoostEnabled, toggleVoiceBoost } = useAudioEffects({
+  const {
+    voiceBoostEnabled,
+    toggleVoiceBoost,
+    loudnessLevelingEnabled,
+    toggleLoudnessLeveling,
+    trimSilenceEnabled,
+    toggleTrimSilence,
+    isTrimmingSilence,
+    anyDspEnabled,
+  } = useAudioEffects({
     audioRef,
     currentEpisodeRef,
+    playbackRateRef,
+    isPlaying,
   });
-  voiceBoostEnabledRef.current = voiceBoostEnabled;
+  anyDspEnabledRef.current = anyDspEnabled;
   offlineDownloadedIdsRef.current = offlineDownloadedIds;
 
   const playPreviousEpisodeRef = useRef<() => void>(() => {});
@@ -173,6 +289,11 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     onPlayPrevious: () => playPreviousEpisodeRef.current(),
     onPlayNext: () => playNextEpisodeRef.current(),
     onSeek: (newTime) => setCurrentTime(newTime),
+    onStop: () => {
+      autoplayPendingRef.current = false;
+      setIsPlaying(false);
+      setIsBuffering(false);
+    },
   });
 
   const { sleepTimerMinutes, sleepTimerRemaining, setSleepTimer } = useSleepTimer({
@@ -209,6 +330,9 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     playlistsByShowRef.current[showId] = episodes;
     playlistRef.current = episodes;
     setPlaylistState(episodes);
+    if (showId === 'x-button' && episodes.length > 0) {
+      setXButtonFeedLoadedTick((t) => t + 1);
+    }
   }, []);
 
   const setPlayMode = useCallback((mode: 'radio' | 'archive') => {
@@ -239,9 +363,65 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (playlistsByShowRef.current['x-button'].length === 0) {
           playlistsByShowRef.current['x-button'] = episodes;
         }
+        if (episodes.length > 0) {
+          setXButtonFeedLoadedTick((t) => t + 1);
+        }
       })
       .catch(console.error);
   }, []);
+
+  // Smart Auto-Download: silently cache latest X Button episodes when enabled
+  useEffect(() => {
+    if (!autoDownloadSettings.enabled) return;
+    if (autoDownloadRunningRef.current) return;
+
+    const xEpisodes = playlistsByShowRef.current['x-button'];
+    if (!xEpisodes || xEpisodes.length === 0) return;
+
+    // Respect Wi-Fi Only preference when browser exposes Network Information API
+    if (autoDownloadSettings.wifiOnly && typeof navigator !== 'undefined') {
+      const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+      if (conn) {
+        if (conn.saveData) return;
+        const connType = String(conn.type || '').toLowerCase();
+        if (connType && connType === 'cellular') return;
+      }
+    }
+
+    const candidates = xEpisodes
+      .filter((ep) => Boolean(ep.audioUrl) && !listenedIdsRef.current.has(ep.id))
+      .slice(0, Math.max(1, Math.min(3, autoDownloadSettings.maxEpisodes)))
+      .filter((ep) => !offlineDownloadedIdsRef.current.has(ep.id));
+
+    if (candidates.length === 0) return;
+
+    let cancelled = false;
+    autoDownloadRunningRef.current = true;
+    setIsAutoDownloading(true);
+
+    (async () => {
+      try {
+        for (const ep of candidates) {
+          if (cancelled) break;
+          try {
+            await downloadEpisodeForOffline(ep);
+            if (!cancelled) {
+              await refreshOfflineIds();
+            }
+          } catch (err) {
+            console.warn('[AutoDownload] Skipped episode:', ep.title, err);
+          }
+        }
+      } finally {
+        autoDownloadRunningRef.current = false;
+        if (!cancelled) setIsAutoDownloading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [autoDownloadSettings.enabled, autoDownloadSettings.maxEpisodes, autoDownloadSettings.wifiOnly, xButtonFeedLoadedTick, refreshOfflineIds]);
 
   const parseDurationStr = (durStr?: string): number => {
     if (!durStr) return 0;
@@ -257,7 +437,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const buildStreamUrl = useCallback((episode: Episode, offsetSeconds: number) => {
-    const useServerProxy = voiceBoostEnabledRef.current && !isNativeMobileApp();
+    const useServerProxy = anyDspEnabledRef.current && !isNativeMobileApp();
     const baseUrl = useServerProxy
       ? `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`
       : episode.audioUrl;
@@ -268,13 +448,93 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return baseUrl;
   }, []);
 
+  const releaseAudioElement = useCallback((el: HTMLAudioElement | null | undefined) => {
+    if (!el) return;
+    try {
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    } catch {}
+  }, []);
+
+  const clearWarmPool = useCallback((exceptEpisodeId?: string) => {
+    for (const [id, entry] of warmPoolRef.current.entries()) {
+      if (exceptEpisodeId && id === exceptEpisodeId) continue;
+      releaseAudioElement(entry.audio);
+      warmPoolRef.current.delete(id);
+    }
+  }, [releaseAudioElement]);
+
+  // Pre-warm any episode in a detached background <audio> pool (works even while another show is playing!)
+  // When the user taps Play, the already-warmed <audio> element is promoted directly to audioRef with 0ms reconnect delay.
+  const warmEpisode = useCallback((
+    episode: Episode,
+    startOffsetSeconds: number = 0,
+    priority: 'auto' | 'metadata' = 'auto'
+  ) => {
+    if (!episode || !episode.audioUrl) return;
+    if (episode.id === currentEpisodeRef.current?.id) return;
+    if (episode.id === preloadedEpisodeIdRef.current) return;
+    if (anyDspEnabledRef.current) return;
+
+    const existing = warmPoolRef.current.get(episode.id);
+    if (existing && !existing.audio.error && existing.audio.src) {
+      if (existing.priority === 'metadata' && priority === 'auto') {
+        existing.priority = 'auto';
+        try {
+          existing.audio.preload = 'auto';
+        } catch {}
+      }
+      // Refresh LRU position
+      warmPoolRef.current.delete(episode.id);
+      warmPoolRef.current.set(episode.id, existing);
+      return;
+    }
+
+    // Evict oldest warm slot if at capacity (keep max 4 slots so we never saturate browser sockets)
+    const MAX_WARM_SLOTS = 4;
+    while (warmPoolRef.current.size >= MAX_WARM_SLOTS) {
+      const oldestKey = warmPoolRef.current.keys().next().value;
+      if (!oldestKey) break;
+      const oldest = warmPoolRef.current.get(oldestKey);
+      releaseAudioElement(oldest?.audio);
+      warmPoolRef.current.delete(oldestKey);
+    }
+
+    let safeOffset =
+      typeof startOffsetSeconds === 'number' && !isNaN(startOffsetSeconds) && isFinite(startOffsetSeconds)
+        ? Math.max(0, startOffsetSeconds)
+        : 0;
+
+    if (safeOffset === 0) {
+      const savedResume = getEpisodeResumePointSync(episode.id);
+      if (typeof savedResume === 'number' && !isNaN(savedResume) && isFinite(savedResume) && savedResume > 10) {
+        safeOffset = savedResume;
+      }
+    }
+
+    try {
+      const el = new Audio();
+      el.muted = true;
+      el.preload = priority;
+      el.setAttribute('x-webkit-airplay', 'allow');
+      el.src = buildStreamUrl(episode, safeOffset);
+      warmPoolRef.current.set(episode.id, { audio: el, priority, offset: safeOffset });
+    } catch {
+      // Ignore background warm failures
+    }
+  }, [buildStreamUrl, releaseAudioElement]);
+
   // Silently pre-buffer the live broadcast episode in the background while idle
   // so hitting Play starts audio immediately instead of waiting on redirects + Range seeks
   const preloadEpisode = useCallback((episode: Episode, startOffsetSeconds: number = 0) => {
     const audio = audioRef.current;
     if (!audio || !episode || !episode.audioUrl) return;
-    // Never interrupt active playback or a user-selected episode
-    if (isPlayingRef.current || currentEpisodeRef.current) return;
+    // If another episode is active, warm in the detached pool instead of doing nothing
+    if (isPlayingRef.current || currentEpisodeRef.current) {
+      warmEpisode(episode, startOffsetSeconds, 'auto');
+      return;
+    }
     if (preloadedEpisodeIdRef.current === episode.id && audio.src) return;
 
     const safeOffset =
@@ -284,7 +544,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     preloadedEpisodeIdRef.current = episode.id;
 
-    if (voiceBoostEnabledRef.current) {
+    if (anyDspEnabledRef.current) {
       audio.crossOrigin = 'anonymous';
     } else {
       audio.removeAttribute('crossOrigin');
@@ -312,24 +572,29 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       audio.preload = 'auto';
       audio.src = preloadUrl;
-      audio.load();
     } catch {
       preloadedEpisodeIdRef.current = null;
     }
-  }, [buildStreamUrl]);
+  }, [buildStreamUrl, warmEpisode]);
 
-  // Unified loader & player for manual play, auto-transitions, next/prev track
+  // Unified loader & player for manual play, gapless auto-transitions, next/prev track
   const loadAndPlayEpisode = useCallback((
     episode: Episode,
     startOffsetSeconds: number,
     targetMode: 'radio' | 'archive'
   ) => {
-    const audio = audioRef.current;
-    if (!audio || !episode || !episode.audioUrl) return;
+    if (!audioRef.current || !episode || !episode.audioUrl) return;
 
     const seqId = ++loadSequenceRef.current;
     autoplayPendingRef.current = true;
     errorRetriedSeqRef.current = null;
+    prewarmedEndForIdRef.current = null;
+    completedIdRef.current = null;
+
+    if (nextWarmTimeoutRef.current !== null) {
+      window.clearTimeout(nextWarmTimeoutRef.current);
+      nextWarmTimeoutRef.current = null;
+    }
 
     setPlayModeState(targetMode);
     playModeRef.current = targetMode;
@@ -338,8 +603,43 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ? Math.max(0, startOffsetSeconds)
       : 0;
 
-    const isPreloadedMatch = preloadedEpisodeIdRef.current === episode.id && Boolean(audio.src);
-    preloadedEpisodeIdRef.current = null;
+    // Check if this episode is already fully pre-buffered in the background pool for 0ms gapless handoff
+    const warmEntry = !anyDspEnabledRef.current ? warmPoolRef.current.get(episode.id) : undefined;
+    let isPreloadedMatch = false;
+
+    if (warmEntry && !warmEntry.audio.error && warmEntry.audio.src && attachAudioElementRef.current) {
+      warmPoolRef.current.delete(episode.id);
+      // Cancel all OTHER background warms immediately so 100% of sockets go to this episode
+      clearWarmPool();
+
+      const oldAudio = audioRef.current;
+      detachCurrentAudioRef.current?.();
+      releaseAudioElement(oldAudio);
+
+      const promoted = warmEntry.audio;
+      promoted.muted = false;
+      promoted.preload = 'auto';
+      audioRef.current = promoted;
+      detachCurrentAudioRef.current = attachAudioElementRef.current(promoted);
+      preloadedEpisodeIdRef.current = null;
+      isPreloadedMatch = true;
+    } else {
+      // Cancel all background warm connections so the clicked episode gets full bandwidth immediately
+      clearWarmPool();
+      isPreloadedMatch = preloadedEpisodeIdRef.current === episode.id && Boolean(audioRef.current.src);
+      preloadedEpisodeIdRef.current = null;
+    }
+
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    // Apply per-show remembered playback speed automatically
+    const epShowId: ShowId = episode.showId === 'x-button' || episode.id.startsWith('xb-') ? 'x-button' : 'comedy-button';
+    const rememberedSpeed = playbackRatesByShowRef.current[epShowId] || 1;
+    if (playbackRateRef.current !== rememberedSpeed) {
+      playbackRateRef.current = rememberedSpeed;
+      setRate(rememberedSpeed);
+    }
 
     // Revoke previous blob url if we are switching to a fresh source
     if (!isPreloadedMatch && currentObjectUrlRef.current) {
@@ -352,7 +652,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setCurrentEpisode(episode);
     currentEpisodeRef.current = episode;
     setIsPlaying(true);
-    setIsBuffering(!(isPreloadedMatch && audio.readyState >= 3));
+    setIsBuffering(!(isPreloadedMatch && audio.readyState >= 2));
 
     try {
       castService.setCurrentEpisode(episode);
@@ -376,7 +676,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         (el as any).preservesPitch = true;
       }
       el.playbackRate = playbackRateRef.current;
-      el.volume = isMutedRef.current ? 0 : volumeRef.current;
+      el.volume = isMutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current * fadeGainRef.current));
 
       if (!isNaN(el.duration) && isFinite(el.duration) && el.duration > 0) {
         setDuration(el.duration);
@@ -402,7 +702,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     };
 
-    const ensurePlayOnCanPlay = () => {
+    const ensurePlayOnReady = () => {
       if (loadSequenceRef.current !== seqId || !audioRef.current) return;
       const el = audioRef.current;
       applySeekAndSettings();
@@ -423,11 +723,11 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 setIsPlaying(false);
                 setIsBuffering(false);
               }
-              console.warn('Deferred canplay play note:', err);
+              console.warn('Deferred ready play note:', err);
             });
           }
         } catch (err) {
-          console.warn('Deferred canplay sync note:', err);
+          console.warn('Deferred ready sync note:', err);
         }
       }
     };
@@ -439,11 +739,12 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } else {
         audio.addEventListener('loadedmetadata', applySeekAndSettings, { once: true });
       }
-      if (audio.readyState < 3) {
-        audio.addEventListener('canplay', ensurePlayOnCanPlay, { once: true });
+      if (audio.readyState < 2) {
+        audio.addEventListener('loadeddata', ensurePlayOnReady, { once: true });
+        audio.addEventListener('canplay', ensurePlayOnReady, { once: true });
       }
     } else {
-      if (voiceBoostEnabledRef.current) {
+      if (anyDspEnabledRef.current) {
         audio.crossOrigin = 'anonymous';
       } else {
         audio.removeAttribute('crossOrigin');
@@ -452,11 +753,13 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const urlToPlay = buildStreamUrl(episode, safeOffset);
 
       audio.addEventListener('loadedmetadata', applySeekAndSettings, { once: true });
-      audio.addEventListener('canplay', ensurePlayOnCanPlay, { once: true });
+      audio.addEventListener('loadeddata', ensurePlayOnReady, { once: true });
+      audio.addEventListener('canplay', ensurePlayOnReady, { once: true });
 
       try {
+        audio.pause();
+        audio.preload = 'auto';
         audio.src = urlToPlay;
-        audio.load();
       } catch (e) {
         console.warn('Error setting audio src:', e);
         setIsBuffering(false);
@@ -472,7 +775,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               currentObjectUrlRef.current = blobUrl;
               const currentPos = audioRef.current.currentTime || safeOffset;
               audioRef.current.src = currentPos > 0 ? `${blobUrl}#t=${Math.floor(currentPos)}` : blobUrl;
-              audioRef.current.load();
               audioRef.current.play().catch(() => {});
             }
           })
@@ -484,7 +786,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       (audio as any).preservesPitch = true;
     }
     audio.playbackRate = playbackRateRef.current;
-    audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+    audio.volume = isMutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current * fadeGainRef.current));
 
     // Immediate synchronous play call preserves browser user-gesture / background transition chain
     try {
@@ -497,7 +799,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             setIsBuffering(false);
           }
         }).catch((err) => {
-          // If aborted/interrupted during load or seek, canplay handler will retry once buffered
+          // If aborted/interrupted during load or seek, loadeddata/canplay handler will retry once buffered
           if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError') {
             autoplayPendingRef.current = false;
             setIsPlaying(false);
@@ -510,13 +812,13 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       console.warn('audio.play() synchronous exception caught:', err);
     }
 
-    updateMediaSession(episode, true);
+    updateMediaSession(episode, true, queueRef.current.length);
     try {
       castService.loadMediaOnCast(episode, safeOffset, true);
     } catch (err) {
       console.warn('castService.loadMediaOnCast warning:', err);
     }
-  }, [buildStreamUrl, updateMediaSession]);
+  }, [buildStreamUrl, clearWarmPool, releaseAudioElement, updateMediaSession]);
 
   const getEpisodeShowId = (ep?: Episode | null): ShowId => {
     if (ep?.showId === 'x-button' || ep?.id?.startsWith('xb-')) {
@@ -525,10 +827,116 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return 'comedy-button';
   };
 
-  // Transition to next episode (synchronous and robust for screen-off mobile background playback)
+  // Resolve the exact upcoming episode (Queue #1 -> Live Radio next slot -> Archive next episode)
+  const resolveUpcomingEpisode = useCallback((currentEp?: Episode | null): {
+    episode: Episode;
+    offset: number;
+    mode: 'radio' | 'archive';
+    fromQueue: boolean;
+  } | null => {
+    if (queueRef.current.length > 0) {
+      const queued = queueRef.current[0];
+      if (queued && queued.id !== currentEp?.id) {
+        return {
+          episode: queued,
+          offset: getEpisodeResumePointSync(queued.id) || 0,
+          mode: 'archive',
+          fromQueue: true,
+        };
+      }
+    }
+
+    const targetShow: ShowId = getEpisodeShowId(currentEp);
+    const showEpisodes = playlistsByShowRef.current[targetShow];
+    const episodes = showEpisodes && showEpisodes.length > 0 ? showEpisodes : playlistRef.current;
+    if (!episodes || episodes.length === 0) return null;
+
+    if (playModeRef.current === 'radio') {
+      try {
+        const timeline = computeClientStreamTimeline(episodes, targetShow);
+        let nextEpisode = timeline.onAir.episode;
+        let offset = Math.max(0, timeline.onAir.currentOffsetSeconds || 0);
+        if (
+          (currentEp && nextEpisode.id === currentEp.id) ||
+          timeline.onAir.remainingSeconds <= 45
+        ) {
+          const upNextCandidate = timeline.upNext.find(
+            (slot) => slot.episode && slot.episode.id !== currentEp?.id
+          );
+          if (upNextCandidate) {
+            nextEpisode = upNextCandidate.episode;
+            offset = 0;
+          }
+        }
+        if (nextEpisode && nextEpisode.id !== currentEp?.id) {
+          return { episode: nextEpisode, offset, mode: 'radio', fromQueue: false };
+        }
+      } catch {}
+    }
+
+    const playable = episodes.filter((e) => Boolean(e.audioUrl));
+    const pool = playable.length > 0 ? playable : episodes;
+    const currentIndex = pool.findIndex((e) => e.id === currentEp?.id);
+    const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % pool.length : 0;
+    const nextEpisode = pool[nextIndex];
+    if (nextEpisode && nextEpisode.id !== currentEp?.id) {
+      return { episode: nextEpisode, offset: 0, mode: 'archive', fromQueue: false };
+    }
+    return null;
+  }, []);
+
+  const markEpisodeCompleted = useCallback((finishedEpisode?: Episode | null) => {
+    if (!finishedEpisode || completedIdRef.current === finishedEpisode.id) return;
+    completedIdRef.current = finishedEpisode.id;
+
+    clearEpisodeResumePoint(finishedEpisode.id);
+    setResumeRevision((r) => r + 1);
+    recordEpisodeCompleted();
+
+    // Smart Auto-Delete offline cached file after finishing if enabled
+    if (
+      autoDownloadSettingsRef.current.autoDeleteFinished &&
+      offlineDownloadedIdsRef.current.has(finishedEpisode.id)
+    ) {
+      deleteOfflineEpisode(finishedEpisode.id)
+        .then(() => refreshOfflineIds())
+        .catch(() => {});
+    }
+
+    setListenedIds((prev) => {
+      const next = new Set(prev);
+      next.add(finishedEpisode.id);
+      try {
+        localStorage.setItem('cb_listened_episodes', JSON.stringify(Array.from(next)));
+      } catch {}
+      return next;
+    });
+  }, [refreshOfflineIds]);
+
+  const resolveUpcomingEpisodeRef = useRef(resolveUpcomingEpisode);
+  const markEpisodeCompletedRef = useRef(markEpisodeCompleted);
+  resolveUpcomingEpisodeRef.current = resolveUpcomingEpisode;
+  markEpisodeCompletedRef.current = markEpisodeCompleted;
+
+  // Transition to next episode (synchronous, zero-gap pre-buffered handoff for screen-off mobile playback)
   const transitionToNextEpisode = useCallback((endedEpisode?: Episode | null) => {
     const audio = audioRef.current;
     if (!audio) return;
+
+    // 1. Honor the user's Up Next Queue first!
+    if (queueRef.current.length > 0) {
+      const [nextQueued, ...restQueue] = queueRef.current;
+      queueRef.current = restQueue;
+      setQueue(restQueue);
+      try {
+        localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(restQueue));
+      } catch {}
+      if (nextQueued) {
+        const resumeAt = getEpisodeResumePointSync(nextQueued.id) || 0;
+        loadAndPlayEpisode(nextQueued, resumeAt, 'archive');
+        return;
+      }
+    }
 
     const previousEp = endedEpisode !== undefined ? endedEpisode : currentEpisodeRef.current;
     const targetShow: ShowId = getEpisodeShowId(previousEp);
@@ -631,147 +1039,258 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   playNextEpisodeRef.current = playNextEpisode;
   playPreviousEpisodeRef.current = playPreviousEpisode;
 
-  // Initialize audio element once
+  // Initialize audio element & reusable listener binder (supports zero-latency promoted warm elements)
   useEffect(() => {
-    const audio = new Audio();
-    audio.preload = 'auto';
-    audio.setAttribute('x-webkit-airplay', 'allow');
-    audioRef.current = audio;
+    const attachAudioElement = (audio: HTMLAudioElement): (() => void) => {
+      audio.preload = 'auto';
+      audio.setAttribute('x-webkit-airplay', 'allow');
 
-    // Register audio element with Cast service for AirPlay and Remote Playback
-    castService.registerAudioElement(audio);
+      // Register audio element with Cast service for AirPlay and Remote Playback
+      castService.registerAudioElement(audio);
 
-    // Modern Pitch Correction & Preservation (preserves natural voice pitch at 0.5x - 2.5x speed)
-    if ('preservesPitch' in audio) {
-      (audio as any).preservesPitch = true;
-    } else if ('mozPreservesPitch' in audio) {
-      (audio as any).mozPreservesPitch = true;
-    } else if ('webkitPreservesPitch' in audio) {
-      (audio as any).webkitPreservesPitch = true;
-    }
-
-    const handleTimeUpdate = () => {
-      setCurrentTime(audio.currentTime);
-      if (!isNaN(audio.duration) && audio.duration > 0) {
-        setDuration(audio.duration);
+      // Modern Pitch Correction & Preservation (preserves natural voice pitch at 0.5x - 2.5x speed)
+      if ('preservesPitch' in audio) {
+        (audio as any).preservesPitch = true;
+      } else if ('mozPreservesPitch' in audio) {
+        (audio as any).mozPreservesPitch = true;
+      } else if ('webkitPreservesPitch' in audio) {
+        (audio as any).webkitPreservesPitch = true;
       }
 
-      // IndexedDB Scrubbing Resume Cache: Save progress timestamp every 5 seconds
-      const now = Date.now();
-      if (
-        playModeRef.current === 'archive' &&
-        currentEpisodeRef.current &&
-        audio.currentTime > 5 &&
-        now - lastResumeSaveTimeRef.current > 5000
-      ) {
-        lastResumeSaveTimeRef.current = now;
-        saveEpisodeResumePoint(currentEpisodeRef.current.id, audio.currentTime, audio.duration || 0);
-      }
+      const handleTimeUpdate = () => {
+        if (audioRef.current !== audio) return;
+        setCurrentTime(audio.currentTime);
+        if (!isNaN(audio.duration) && audio.duration > 0) {
+          setDuration(audio.duration);
+        }
 
-      // Track listening stats every 5 seconds of active audio playback
-      if (currentEpisodeRef.current && now - lastStatsRecordTimeRef.current > 5000) {
-        lastStatsRecordTimeRef.current = now;
-        recordListeningIncrement(5, currentEpisodeRef.current);
-      }
+        // IndexedDB Scrubbing Resume Cache: Save progress timestamp every 5 seconds
+        const now = Date.now();
+        if (
+          playModeRef.current === 'archive' &&
+          currentEpisodeRef.current &&
+          audio.currentTime > 5 &&
+          now - lastResumeSaveTimeRef.current > 5000
+        ) {
+          lastResumeSaveTimeRef.current = now;
+          saveEpisodeResumePoint(currentEpisodeRef.current.id, audio.currentTime, audio.duration || 0);
+          setResumeRevision((r) => r + 1);
+        }
 
-      // Update lock-screen playback position state
-      updatePositionState(audio.currentTime, audio.duration, audio.playbackRate);
-    };
+        // Track listening stats every 5 seconds of active audio playback
+        if (currentEpisodeRef.current && now - lastStatsRecordTimeRef.current > 5000) {
+          lastStatsRecordTimeRef.current = now;
+          recordListeningIncrement(5, currentEpisodeRef.current);
+        }
 
-    const handleLoadedMetadata = () => {
-      if (!isNaN(audio.duration)) {
-        setDuration(audio.duration);
-      }
-    };
+        // Update lock-screen playback position state
+        updatePositionState(audio.currentTime, audio.duration, audio.playbackRate);
 
-    const handlePlay = () => {
-      setIsPlaying(true);
-      if (audio.readyState < 3) {
-        setIsBuffering(true);
-      }
-      if (currentEpisodeRef.current) {
-        updateMediaSession(currentEpisodeRef.current, true);
-      }
-    };
-
-    const handlePlaying = () => {
-      autoplayPendingRef.current = false;
-      setIsPlaying(true);
-      setIsBuffering(false);
-      if (currentEpisodeRef.current) {
-        updateMediaSession(currentEpisodeRef.current, true);
-      }
-    };
-
-    const handleWaiting = () => {
-      if (isPlayingRef.current || autoplayPendingRef.current) {
-        setIsBuffering(true);
-      }
-    };
-
-    const handleCanPlay = () => {
-      setIsBuffering(false);
-    };
-
-    const handlePause = () => {
-      // Ignore pause events fired at EOF or while resetting src/load() for next episode transition
-      if (!audio.ended && !autoplayPendingRef.current && audio.paused) {
-        setIsPlaying(false);
-        setIsBuffering(false);
-        if (currentEpisodeRef.current) {
-          updateMediaSession(currentEpisodeRef.current, false);
-          if (playModeRef.current === 'archive' && audio.currentTime > 5) {
-            saveEpisodeResumePoint(currentEpisodeRef.current.id, audio.currentTime, audio.duration || 0);
+        // Gapless Episode-to-Episode Pre-Buffering:
+        // At <= 45s remaining, fully pre-buffer ('auto') the exact upcoming episode in RAM so when
+        // the current episode finishes its final word, the next episode starts at 0ms with zero pause
+        // and zero voice overlap.
+        const activeEp = currentEpisodeRef.current;
+        if (
+          activeEp &&
+          !audio.paused &&
+          isFinite(audio.duration) &&
+          audio.duration > 15
+        ) {
+          const remaining = audio.duration - audio.currentTime;
+          if (remaining <= 45 && remaining > 1 && prewarmedEndForIdRef.current !== activeEp.id) {
+            prewarmedEndForIdRef.current = activeEp.id;
+            const upcoming = resolveUpcomingEpisodeRef.current(activeEp);
+            if (upcoming?.episode) {
+              warmEpisode(upcoming.episode, upcoming.offset, 'auto');
+            }
           }
         }
-      }
-    };
+      };
 
-    const handleEnded = () => {
-      const finishedEpisode = currentEpisodeRef.current;
-      if (finishedEpisode) {
-        // Clear saved resume point once completed
-        clearEpisodeResumePoint(finishedEpisode.id);
-        recordEpisodeCompleted();
-
-        // Mark as listened
-        setListenedIds((prev) => {
-          const next = new Set(prev);
-          next.add(finishedEpisode.id);
-          try {
-            localStorage.setItem('cb_listened_episodes', JSON.stringify(Array.from(next)));
-          } catch {}
-          return next;
-        });
-      }
-
-      // Synchronously load and start next episode immediately inside native 'ended' listener
-      // so mobile browsers (iOS WebKit & Android Chrome) allow continuous background playback
-      transitionToNextEpisodeRef.current(finishedEpisode);
-
-      if (onEndedCallbackRef.current) {
-        try {
-          onEndedCallbackRef.current();
-        } catch (e) {
-          console.error('Error in onEndedCallback:', e);
+      const handleLoadedMetadata = () => {
+        if (audioRef.current !== audio) return;
+        if (!isNaN(audio.duration)) {
+          setDuration(audio.duration);
         }
-      }
+      };
+
+      const handlePlay = () => {
+        if (audioRef.current !== audio) return;
+        setIsPlaying(true);
+        if (audio.readyState < 2) {
+          setIsBuffering(true);
+        }
+        if (currentEpisodeRef.current) {
+          updateMediaSession(currentEpisodeRef.current, true);
+        }
+      };
+
+      const handlePlaying = () => {
+        if (audioRef.current !== audio) return;
+        autoplayPendingRef.current = false;
+        setIsPlaying(true);
+        setIsBuffering(false);
+        const activeEp = currentEpisodeRef.current;
+        if (activeEp) {
+          updateMediaSession(activeEp, true, queueRef.current.length);
+
+          // Gently pre-warm the exact next episode (Up Next Queue, Live Radio next slot, or Archive next)
+          if (nextWarmTimeoutRef.current !== null) {
+            window.clearTimeout(nextWarmTimeoutRef.current);
+          }
+          nextWarmTimeoutRef.current = window.setTimeout(() => {
+            if (currentEpisodeRef.current?.id !== activeEp.id) return;
+            const upcoming = resolveUpcomingEpisodeRef.current(activeEp);
+            if (upcoming?.episode && upcoming.episode.id !== activeEp.id) {
+              warmEpisode(upcoming.episode, upcoming.offset, 'metadata');
+            }
+          }, 2500);
+        }
+      };
+
+      const handleWaiting = () => {
+        if (audioRef.current !== audio) return;
+        if (isPlayingRef.current || autoplayPendingRef.current) {
+          setIsBuffering(true);
+        }
+      };
+
+      const handleCanPlay = () => {
+        if (audioRef.current !== audio) return;
+        setIsBuffering(false);
+      };
+
+      const handlePause = () => {
+        if (audioRef.current !== audio) return;
+        // Ignore pause events fired at EOF or while resetting src for next episode transition
+        if (!audio.ended && !autoplayPendingRef.current && audio.paused) {
+          setIsPlaying(false);
+          setIsBuffering(false);
+          if (currentEpisodeRef.current) {
+            updateMediaSession(currentEpisodeRef.current, false, queueRef.current.length);
+            if (playModeRef.current === 'archive' && audio.currentTime > 5) {
+              saveEpisodeResumePoint(currentEpisodeRef.current.id, audio.currentTime, audio.duration || 0);
+              setResumeRevision((r) => r + 1);
+            }
+          }
+        }
+      };
+
+      const handleEnded = () => {
+        if (audioRef.current !== audio) return;
+        const finishedEpisode = currentEpisodeRef.current;
+        if (finishedEpisode) {
+          markEpisodeCompletedRef.current(finishedEpisode);
+        }
+
+        transitionToNextEpisodeRef.current(finishedEpisode);
+
+        if (onEndedCallbackRef.current) {
+          try {
+            onEndedCallbackRef.current();
+          } catch (e) {
+            console.error('Error in onEndedCallback:', e);
+          }
+        }
+      };
+
+      const handleDuck = () => {
+        if (audioRef.current !== audio) return;
+        if (preDuckVolumeRef.current === null) {
+          preDuckVolumeRef.current = audio.volume;
+          audio.volume = Math.max(0.05, audio.volume * 0.25);
+        }
+      };
+
+      const handleUnduck = () => {
+        if (audioRef.current !== audio) return;
+        if (preDuckVolumeRef.current !== null) {
+          audio.volume = preDuckVolumeRef.current;
+          preDuckVolumeRef.current = null;
+        }
+      };
+
+      const handleError = () => {
+        if (audioRef.current !== audio) return;
+        const episode = currentEpisodeRef.current;
+        const seqId = loadSequenceRef.current;
+        if (!episode || !episode.audioUrl) return;
+
+        const mediaErr = audio.error;
+        console.warn('HTMLAudioElement error event:', mediaErr ? `${mediaErr.code} - ${mediaErr.message}` : 'unknown error');
+
+        if (errorRetriedSeqRef.current !== seqId) {
+          errorRetriedSeqRef.current = seqId;
+          const isNative = isNativeMobileApp();
+          const usingProxy = audio.src.includes('/api/audio-proxy');
+          const fallbackUrl = isNative
+            ? episode.audioUrl
+            : usingProxy
+              ? episode.audioUrl
+              : `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
+          const resumePos = audio.currentTime || 0;
+          console.log(`[AudioContext] Attempting playback recovery for "${episode.title}" via ${isNative || usingProxy ? 'direct CDN' : 'proxy'}...`);
+
+          if (isNative || usingProxy) {
+            audio.removeAttribute('crossOrigin');
+          }
+          autoplayPendingRef.current = true;
+          audio.src = fallbackUrl;
+
+          const onMetadata = () => {
+            if (loadSequenceRef.current !== seqId || audioRef.current !== audio) return;
+            if (resumePos > 0) {
+              try {
+                audio.currentTime = resumePos;
+              } catch {}
+            }
+            audio.play().catch((playErr) => {
+              console.warn('[AudioContext] Recovery playback error:', playErr);
+              setIsPlaying(false);
+            });
+          };
+          audio.addEventListener('loadedmetadata', onMetadata, { once: true });
+          audio.play().catch(() => {});
+        } else {
+          autoplayPendingRef.current = false;
+          setIsPlaying(false);
+          setIsBuffering(false);
+        }
+      };
+
+      audio.addEventListener('timeupdate', handleTimeUpdate);
+      audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+      audio.addEventListener('play', handlePlay);
+      audio.addEventListener('playing', handlePlaying);
+      audio.addEventListener('waiting', handleWaiting);
+      audio.addEventListener('canplay', handleCanPlay);
+      audio.addEventListener('pause', handlePause);
+      audio.addEventListener('ended', handleEnded);
+      audio.addEventListener('error', handleError);
+      audio.addEventListener('duck' as any, handleDuck);
+      audio.addEventListener('unduck' as any, handleUnduck);
+
+      return () => {
+        audio.removeEventListener('timeupdate', handleTimeUpdate);
+        audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+        audio.removeEventListener('play', handlePlay);
+        audio.removeEventListener('playing', handlePlaying);
+        audio.removeEventListener('waiting', handleWaiting);
+        audio.removeEventListener('canplay', handleCanPlay);
+        audio.removeEventListener('pause', handlePause);
+        audio.removeEventListener('ended', handleEnded);
+        audio.removeEventListener('error', handleError);
+        audio.removeEventListener('duck' as any, handleDuck);
+        audio.removeEventListener('unduck' as any, handleUnduck);
+      };
     };
 
-    // Audio Ducking and System Interruption Listeners (Phone calls, GPS navigation, Siri/Assistant prompts)
-    const handleDuck = () => {
-      if (preDuckVolumeRef.current === null && audioRef.current) {
-        preDuckVolumeRef.current = audioRef.current.volume;
-        audioRef.current.volume = Math.max(0.05, audioRef.current.volume * 0.25);
-      }
-    };
+    attachAudioElementRef.current = attachAudioElement;
 
-    const handleUnduck = () => {
-      if (preDuckVolumeRef.current !== null && audioRef.current) {
-        audioRef.current.volume = preDuckVolumeRef.current;
-        preDuckVolumeRef.current = null;
-      }
-    };
+    const initialAudio = new Audio();
+    audioRef.current = initialAudio;
+    detachCurrentAudioRef.current = attachAudioElement(initialAudio);
 
     // Visibility change / Pagehide: save resume point when user leaves or closes tab
     const handleVisibilityOrPageHide = () => {
@@ -789,95 +1308,30 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     };
 
-    const handleError = () => {
-      const audio = audioRef.current;
-      const episode = currentEpisodeRef.current;
-      const seqId = loadSequenceRef.current;
-      if (!audio || !episode || !episode.audioUrl) return;
-
-      const mediaErr = audio.error;
-      console.warn('HTMLAudioElement error event:', mediaErr ? `${mediaErr.code} - ${mediaErr.message}` : 'unknown error');
-
-      // Recover once per load sequence by falling back between proxy and direct CDN URL
-      if (errorRetriedSeqRef.current !== seqId) {
-        errorRetriedSeqRef.current = seqId;
-        const isNative = isNativeMobileApp();
-        const usingProxy = audio.src.includes('/api/audio-proxy');
-        const fallbackUrl = isNative
-          ? episode.audioUrl
-          : usingProxy
-            ? episode.audioUrl
-            : `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
-        const resumePos = audio.currentTime || 0;
-        console.log(`[AudioContext] Attempting playback recovery for "${episode.title}" via ${isNative || usingProxy ? 'direct CDN' : 'proxy'}...`);
-
-        if (isNative || usingProxy) {
-          audio.removeAttribute('crossOrigin');
-        }
-        autoplayPendingRef.current = true;
-        audio.src = fallbackUrl;
-
-        const onMetadata = () => {
-          if (loadSequenceRef.current !== seqId || !audioRef.current) return;
-          if (resumePos > 0) {
-            try {
-              audioRef.current.currentTime = resumePos;
-            } catch {}
-          }
-          audioRef.current.play().catch((playErr) => {
-            console.warn('[AudioContext] Recovery playback error:', playErr);
-            setIsPlaying(false);
-          });
-        };
-        audio.addEventListener('loadedmetadata', onMetadata, { once: true });
-        audio.load();
-      } else {
-        autoplayPendingRef.current = false;
-        setIsPlaying(false);
-        setIsBuffering(false);
-      }
-    };
-
     window.addEventListener('pagehide', handleVisibilityOrPageHide);
     document.addEventListener('visibilitychange', handleVisibilityOrPageHide);
 
-    audio.addEventListener('timeupdate', handleTimeUpdate);
-    audio.addEventListener('loadedmetadata', handleLoadedMetadata);
-    audio.addEventListener('play', handlePlay);
-    audio.addEventListener('playing', handlePlaying);
-    audio.addEventListener('waiting', handleWaiting);
-    audio.addEventListener('canplay', handleCanPlay);
-    audio.addEventListener('pause', handlePause);
-    audio.addEventListener('ended', handleEnded);
-    audio.addEventListener('error', handleError);
-
-    // Audio focus ducking listeners
-    audio.addEventListener('duck' as any, handleDuck);
-    audio.addEventListener('unduck' as any, handleUnduck);
-
     return () => {
+      if (nextWarmTimeoutRef.current !== null) {
+        window.clearTimeout(nextWarmTimeoutRef.current);
+      }
       window.removeEventListener('pagehide', handleVisibilityOrPageHide);
       document.removeEventListener('visibilitychange', handleVisibilityOrPageHide);
-      audio.removeEventListener('duck' as any, handleDuck);
-      audio.removeEventListener('unduck' as any, handleUnduck);
-      audio.pause();
-      audio.removeEventListener('timeupdate', handleTimeUpdate);
-      audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      audio.removeEventListener('play', handlePlay);
-      audio.removeEventListener('playing', handlePlaying);
-      audio.removeEventListener('waiting', handleWaiting);
-      audio.removeEventListener('canplay', handleCanPlay);
-      audio.removeEventListener('pause', handlePause);
-      audio.removeEventListener('ended', handleEnded);
-      audio.removeEventListener('error', handleError);
+      detachCurrentAudioRef.current?.();
+      audioRef.current?.pause();
+      clearWarmPool();
     };
-  }, []);
+  }, [clearWarmPool, warmEpisode]);
 
   const playEpisode = async (episode: Episode, startOffsetSeconds?: number, mode?: 'radio' | 'archive') => {
     if (!audioRef.current || !episode || !episode.audioUrl) {
       console.warn('Cannot play episode: invalid episode or missing audio URL', episode);
       return;
     }
+
+    // Ensure any previous intro crossfade gain is restored to full volume on manual playback
+    fadeGainRef.current = 1;
+    audioRef.current.volume = isMutedRef.current ? 0 : volumeRef.current;
 
     const targetMode = mode || 'archive';
     setPlayModeState(targetMode);
@@ -939,8 +1393,25 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     loadAndPlayEpisode(episode, targetOffset, targetMode);
   };
 
-  const startLiveRadio = useCallback(async (showId: ShowId = 'comedy-button') => {
+  const setCrossfadeGain = useCallback((gain: number) => {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(gain) ? gain : 1));
+    fadeGainRef.current = clamped;
+    if (audioRef.current) {
+      audioRef.current.volume = isMutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current * clamped));
+    }
+  }, []);
+
+  const startLiveRadio = useCallback(async (showId: ShowId = 'comedy-button', options?: { initialGain?: number }) => {
     try {
+      const nextGain =
+        typeof options?.initialGain === 'number' && Number.isFinite(options.initialGain)
+          ? Math.max(0, Math.min(1, options.initialGain))
+          : 1;
+      fadeGainRef.current = nextGain;
+      if (audioRef.current) {
+        audioRef.current.volume = isMutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current * nextGain));
+      }
+
       setPlayModeState('radio');
       playModeRef.current = 'radio';
 
@@ -1078,23 +1549,169 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPlaying, currentEpisode, duration, isMuted, volume]);
 
-  const setPlaybackRate = (rate: number) => {
-    setRate(rate);
+  const pauseAudio = useCallback(() => {
+    if (!audioRef.current) return;
+    autoplayPendingRef.current = false;
     try {
-      localStorage.setItem('cb_playback_rate', String(rate));
+      audioRef.current.pause();
+      castService.syncPlayPause(false);
+    } catch {}
+    setIsPlaying(false);
+    setIsBuffering(false);
+  }, []);
+
+  const setPlaybackRate = useCallback((rate: number, explicitShowId?: ShowId) => {
+    const safeRate = Math.max(0.5, Math.min(2.5, Number(rate) || 1));
+    const targetShow = explicitShowId || getEpisodeShowId(currentEpisodeRef.current);
+    setRate(safeRate);
+    playbackRateRef.current = safeRate;
+    setPlaybackRatesByShow((prev) => {
+      const next = { ...prev, [targetShow]: safeRate };
+      playbackRatesByShowRef.current = next;
+      return next;
+    });
+    try {
+      localStorage.setItem('cb_playback_rate', String(safeRate));
+      localStorage.setItem(`cb_playback_rate_${targetShow}`, String(safeRate));
     } catch {}
     if (audioRef.current) {
       if ('preservesPitch' in audioRef.current) {
         (audioRef.current as any).preservesPitch = true;
       }
-      audioRef.current.playbackRate = rate;
+      audioRef.current.playbackRate = safeRate;
     }
-  };
+  }, []);
+
+  const getShowPlaybackRate = useCallback((showId: ShowId) => {
+    return playbackRatesByShowRef.current[showId] || 1;
+  }, []);
+
+  // Up Next Queue Actions
+  const persistQueue = useCallback((nextQueue: Episode[]) => {
+    queueRef.current = nextQueue;
+    setQueue(nextQueue);
+    try {
+      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(nextQueue));
+    } catch {}
+    if (currentEpisodeRef.current) {
+      updateMediaSession(currentEpisodeRef.current, isPlayingRef.current, nextQueue.length);
+    }
+  }, [updateMediaSession]);
+
+  const addToQueue = useCallback((episode: Episode) => {
+    if (!episode) return;
+    triggerHaptic(10);
+    const filtered = queueRef.current.filter((e) => e.id !== episode.id);
+    const next = [...filtered, episode];
+    persistQueue(next);
+    if (next.length === 1) {
+      warmEpisode(episode, 0, 'metadata');
+    }
+  }, [persistQueue, warmEpisode]);
+
+  const playNextInQueue = useCallback((episode: Episode) => {
+    if (!episode) return;
+    triggerHaptic(12);
+    const filtered = queueRef.current.filter((e) => e.id !== episode.id);
+    const next = [episode, ...filtered];
+    persistQueue(next);
+    warmEpisode(episode, 0, 'metadata');
+  }, [persistQueue, warmEpisode]);
+
+  const removeFromQueue = useCallback((episodeId: string) => {
+    triggerHaptic(8);
+    const next = queueRef.current.filter((e) => e.id !== episodeId);
+    persistQueue(next);
+  }, [persistQueue]);
+
+  const moveQueueItem = useCallback((fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex) return;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= queueRef.current.length || toIndex >= queueRef.current.length) {
+      return;
+    }
+    triggerHaptic(8);
+    const next = [...queueRef.current];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    persistQueue(next);
+  }, [persistQueue]);
+
+  const clearQueue = useCallback(() => {
+    triggerHaptic(12);
+    persistQueue([]);
+  }, [persistQueue]);
+
+  const isInQueue = useCallback((episodeId: string) => {
+    return queue.some((e) => e.id === episodeId);
+  }, [queue]);
+
+  // Saved Moments (Timestamp Bookmarks)
+  const persistMoments = useCallback((nextMoments: SavedMoment[]) => {
+    setSavedMoments(nextMoments);
+    try {
+      localStorage.setItem(MOMENTS_STORAGE_KEY, JSON.stringify(nextMoments));
+    } catch {}
+  }, []);
+
+  const saveMoment = useCallback((episode: Episode, timestampSeconds: number, note: string = ''): SavedMoment => {
+    triggerHaptic(14);
+    const showId = getEpisodeShowId(episode);
+    const moment: SavedMoment = {
+      id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      episodeId: episode.id,
+      showId,
+      episodeTitle: episode.title,
+      episodeNumber: episode.episodeNumber,
+      imageUrl: episode.imageUrl,
+      timestampSeconds: Math.max(0, Math.floor(timestampSeconds)),
+      note: note.trim(),
+      createdAt: Date.now(),
+    };
+    persistMoments([moment, ...savedMoments]);
+    return moment;
+  }, [savedMoments, persistMoments]);
+
+  const deleteMoment = useCallback((momentId: string) => {
+    triggerHaptic(8);
+    persistMoments(savedMoments.filter((m) => m.id !== momentId));
+  }, [savedMoments, persistMoments]);
+
+  const updateMomentNote = useCallback((momentId: string, note: string) => {
+    persistMoments(
+      savedMoments.map((m) => (m.id === momentId ? { ...m, note: note.trim() } : m))
+    );
+  }, [savedMoments, persistMoments]);
+
+  const buildMomentShareUrl = useCallback((episode: Episode, timestampSeconds: number): string => {
+    if (typeof window === 'undefined') return '';
+    const showId = getEpisodeShowId(episode);
+    const url = new URL(window.location.href);
+    url.searchParams.set('ep', episode.id);
+    url.searchParams.set('t', String(Math.max(0, Math.floor(timestampSeconds))));
+    url.searchParams.set('show', showId);
+    return url.toString();
+  }, []);
+
+  const dismissResumePoint = useCallback(async (episodeId: string) => {
+    await clearEpisodeResumePoint(episodeId);
+    setResumeRevision((r) => r + 1);
+  }, []);
+
+  const updateAutoDownloadSettings = useCallback((patch: Partial<AutoDownloadSettings>) => {
+    setAutoDownloadSettings((prev) => {
+      const next = { ...prev, ...patch };
+      autoDownloadSettingsRef.current = next;
+      try {
+        localStorage.setItem(AUTO_DL_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
 
   const setVolume = (newVol: number) => {
     setVol(newVol);
     if (audioRef.current) {
-      audioRef.current.volume = isMuted ? 0 : newVol;
+      audioRef.current.volume = isMuted ? 0 : Math.max(0, Math.min(1, newVol * fadeGainRef.current));
     }
     castService.syncVolume(newVol);
   };
@@ -1103,7 +1720,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!audioRef.current) return;
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
-    audioRef.current.volume = nextMuted ? 0 : volume;
+    audioRef.current.volume = nextMuted ? 0 : Math.max(0, Math.min(1, volume * fadeGainRef.current));
   };
 
   const toggleListened = (id: string) => {
@@ -1161,12 +1778,15 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         offlineDownloadedIds,
         playEpisode,
         preloadEpisode,
+        warmEpisode,
         playNextEpisode,
         playPreviousEpisode,
         togglePlay,
+        pauseAudio,
         seek,
         skip,
         setPlaybackRate,
+        getShowPlaybackRate,
         setVolume,
         toggleMute,
         toggleListened,
@@ -1184,6 +1804,28 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setSleepTimer,
         voiceBoostEnabled,
         toggleVoiceBoost,
+        loudnessLevelingEnabled,
+        toggleLoudnessLeveling,
+        trimSilenceEnabled,
+        toggleTrimSilence,
+        isTrimmingSilence,
+        queue,
+        addToQueue,
+        playNextInQueue,
+        removeFromQueue,
+        moveQueueItem,
+        clearQueue,
+        isInQueue,
+        savedMoments,
+        saveMoment,
+        deleteMoment,
+        updateMomentNote,
+        buildMomentShareUrl,
+        resumeRevision,
+        dismissResumePoint,
+        autoDownloadSettings,
+        updateAutoDownloadSettings,
+        isAutoDownloading,
         isStatsModalOpen,
         openStatsModal,
         closeStatsModal,
@@ -1195,6 +1837,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         closeStorageModal,
         playlist,
         startLiveRadio,
+        setCrossfadeGain,
       }}
     >
       {children}

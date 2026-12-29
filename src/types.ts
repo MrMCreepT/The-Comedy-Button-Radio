@@ -64,3 +64,29 @@ export interface LiveTimelineStatus {
   upNext: LiveTimelineEpisode[];
   justPlayed: LiveTimelineEpisode[];
 }
+
+export interface SavedMoment {
+  id: string;
+  episodeId: string;
+  showId: ShowId;
+  episodeTitle: string;
+  episodeNumber?: number;
+  imageUrl?: string;
+  timestampSeconds: number;
+  note: string;
+  createdAt: number;
+}
+
+export interface AutoDownloadSettings {
+  enabled: boolean;
+  maxEpisodes: number; // 1, 2, or 3
+  wifiOnly: boolean;
+  autoDeleteFinished: boolean;
+}
+
+export interface AudioMasteringSettings {
+  voiceBoost: boolean;
+  loudnessLeveling: boolean;
+  trimSilence: boolean;
+}
+

@@ -7,6 +7,7 @@ import { formatDate, formatSeconds } from '../utils/format';
 import { getArtworkUrl, handleImageError } from '../utils/assets';
 import { triggerHaptic } from '../utils/haptics';
 import { StarburstBadge } from './StarburstBadge';
+import { ContinueListeningRail } from './ContinueListeningRail';
 import {
   Play,
   Pause,
@@ -23,10 +24,12 @@ interface RadioStreamStationProps {
   showId: ShowId;
   meta?: PodcastMeta | null;
   episodes?: Episode[];
+  episodesByShow?: Record<ShowId, Episode[]>;
   onOpenEpisode?: (episode: Episode) => void;
   onOpenPlayer?: () => void;
   onOpenSearch?: () => void;
   onOpenIntro?: () => void;
+  onOpenQueueSheet?: (tab: 'queue' | 'moments') => void;
 }
 
 const COMEDY_BUTTON_HOSTS = [
@@ -52,10 +55,12 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
   showId,
   meta,
   episodes = [],
+  episodesByShow,
   onOpenEpisode,
   onOpenPlayer,
   onOpenSearch,
   onOpenIntro,
+  onOpenQueueSheet,
 }) => {
   const {
     currentEpisode,
@@ -63,6 +68,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
     isBuffering,
     playEpisode,
     preloadEpisode,
+    warmEpisode,
     togglePlay,
     setOnEndedCallback,
   } = useAudio();
@@ -86,11 +92,15 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         if (data.onAir.episode) {
           preloadEpisode(data.onAir.episode, data.onAir.currentOffsetSeconds);
         }
+        // Gently warm the #1 upcoming slot too so switching or natural transitions are instant
+        if (data.upNext?.[0]?.episode) {
+          warmEpisode(data.upNext[0].episode, 0, 'metadata');
+        }
       }
     } catch (err) {
       console.error(`Failed to load ${showId} timeline:`, err);
     }
-  }, [showId, preloadEpisode]);
+  }, [showId, preloadEpisode, warmEpisode]);
 
   useEffect(() => {
     setTimeline(null);
@@ -167,7 +177,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         }));
 
   return (
-    <div className="w-full space-y-7 pb-24 sm:pb-28 select-none">
+    <div className="w-full space-y-7 pb-36 sm:pb-40 select-none">
       {/* 1. Header Row */}
       <div className="flex items-start justify-between gap-4 pt-1">
         <div className="min-w-0">
@@ -320,6 +330,15 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         </div>
       </div>
 
+      {/* Continue Listening & Quick Library Shelf */}
+      {episodesByShow && (
+        <ContinueListeningRail
+          episodesByShow={episodesByShow}
+          onOpenPlayer={() => onOpenPlayer?.()}
+          onOpenQueueSheet={(tab) => onOpenQueueSheet?.(tab)}
+        />
+      )}
+
       {/* 3. Category Filter Tabs */}
       <div
         data-no-swipe="true"
@@ -399,9 +418,15 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {displayedCards.map(({ episode, badge, timeLabel }, idx) => (
+          {displayedCards.map(({ episode, badge, timeLabel }, idx) => {
+            const isCardCurrent = currentEpisode?.id === episode.id;
+            const isCardPlaying = isCardCurrent && isPlaying;
+            const isCardBuffering = isCardCurrent && isBuffering;
+            return (
             <div
               key={`${episode.id}-${idx}`}
+              onPointerEnter={() => !isCardCurrent && warmEpisode(episode, 0, 'auto')}
+              onTouchStart={() => !isCardCurrent && warmEpisode(episode, 0, 'auto')}
               className="group relative rounded-3xl overflow-hidden bg-[#141414] border border-white/10 hover:border-white/20 transition-all shadow-lg flex flex-col justify-between"
             >
               {/* Top Artwork Area */}
@@ -425,17 +450,29 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
                   type="button"
                   onClick={() => {
                     triggerHaptic(10);
-                    playEpisode(episode, 0, 'archive');
+                    if (isCardCurrent) {
+                      togglePlay();
+                    } else {
+                      playEpisode(episode, 0, 'archive');
+                    }
                   }}
-                  className={`absolute bottom-3 right-3 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all active:scale-95 cursor-pointer shadow-lg ${
+                  className={`absolute bottom-3 right-3 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-lg ${
+                    isCardCurrent ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100'
+                  } ${
                     isXButton
                       ? 'bg-[#ec4899] text-white'
                       : 'bg-[#facc15] text-black'
                   }`}
-                  title="Play this episode now"
+                  title={isCardBuffering ? 'Connecting...' : isCardPlaying ? 'Pause' : 'Play this episode now'}
                   aria-label={`Play ${episode.title}`}
                 >
-                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                  {isCardBuffering ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : isCardPlaying ? (
+                    <Pause className="w-4 h-4 fill-current" />
+                  ) : (
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
+                  )}
                 </button>
               </div>
 
@@ -472,7 +509,8 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
                 </p>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

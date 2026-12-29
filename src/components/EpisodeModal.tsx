@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Episode } from '../types';
 import { useAudio } from '../context/AudioContext';
@@ -23,8 +23,12 @@ import {
   Clock,
   CheckCircle2,
   HardDriveDownload,
-  Loader2
+  Loader2,
+  ListPlus,
+  ListStart,
+  Youtube
 } from 'lucide-react';
+import { buildXButtonYouTubeSearchUrl } from '../utils/youtube';
 import { ComedyPlayButton } from './ComedyPlayButton';
 import { useModalA11y } from '../hooks/useModalA11y';
 
@@ -37,7 +41,9 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
   const {
     currentEpisode,
     isPlaying,
+    isBuffering,
     playEpisode,
+    warmEpisode,
     togglePlay,
     toggleListened,
     toggleFavorite,
@@ -46,10 +52,21 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
     isOfflineSaved,
     refreshOfflineIds,
     removeOfflineEpisode,
+    addToQueue,
+    playNextInQueue,
+    isInQueue,
+    removeFromQueue,
   } = useAudio();
 
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
+
+  // Immediately pre-buffer the episode when the modal opens so clicking Play starts instantaneously
+  useEffect(() => {
+    if (episode && episode.audioUrl) {
+      warmEpisode(episode, 0, 'auto');
+    }
+  }, [episode, warmEpisode]);
 
   const modalRef = useModalA11y<HTMLDivElement>({
     isOpen: Boolean(episode),
@@ -58,7 +75,10 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
 
   if (!episode) return null;
 
-  const isCurrentPlaying = currentEpisode?.id === episode.id && isPlaying;
+  const isXButtonEp = episode.showId === 'x-button' || episode.id.startsWith('xb-');
+  const isCurrentEpisode = currentEpisode?.id === episode.id;
+  const isCurrentPlaying = isCurrentEpisode && isPlaying;
+  const isCurrentBuffering = isCurrentEpisode && isBuffering;
   const listened = isListened(episode.id);
   const favorited = isFavorite(episode.id);
   const isOffline = isOfflineSaved(episode.id);
@@ -210,30 +230,70 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
             <div
               className="flex items-center gap-2.5 p-1.5 pr-4 rounded-xl bg-zinc-900/90 border border-zinc-700/80 hover:border-red-600/60 transition-colors shadow-sm cursor-pointer select-none group"
               onClick={() => {
-                if (currentEpisode?.id === episode.id) {
+                if (isCurrentEpisode) {
                   togglePlay();
                 } else {
-                  playEpisode(episode);
+                  playEpisode(episode, 0, 'archive');
                 }
               }}
             >
               <ComedyPlayButton
                 size="sm"
+                variant={isXButtonEp ? 'pink' : 'red'}
                 isPlaying={isCurrentPlaying}
-                onClick={() => {
-                  if (currentEpisode?.id === episode.id) {
+                isBuffering={isCurrentBuffering}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (isCurrentEpisode) {
                     togglePlay();
                   } else {
-                    playEpisode(episode);
+                    playEpisode(episode, 0, 'archive');
                   }
                 }}
-                title={isCurrentPlaying ? 'Pause broadcast' : 'Play Episode'}
+                title={isCurrentPlaying ? (isCurrentBuffering ? 'Connecting...' : 'Pause broadcast') : 'Play Episode'}
                 ariaLabel={isCurrentPlaying ? 'Pause broadcast' : 'Play Episode'}
               />
               <span className="font-bold text-xs sm:text-sm text-white group-hover:text-red-400 transition-colors">
-                {isCurrentPlaying ? 'Pause' : 'Play Episode'}
+                {isCurrentBuffering ? 'Connecting...' : isCurrentPlaying ? 'Pause' : 'Play Episode'}
               </span>
             </div>
+
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              onClick={() => playNextInQueue(episode)}
+              className="min-h-[48px] px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border-zinc-700/80 hover:text-white"
+              title="Play Next in Queue"
+            >
+              <ListStart className="w-4 h-4 text-[#facc15]" />
+              <span>Play Next</span>
+            </motion.button>
+
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              onClick={() => (isInQueue(episode.id) ? removeFromQueue(episode.id) : addToQueue(episode))}
+              className={`min-h-[48px] px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                isInQueue(episode.id)
+                  ? 'bg-[#facc15]/15 text-[#facc15] border-[#facc15]/50'
+                  : 'bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border-zinc-700/80 hover:text-white'
+              }`}
+              title={isInQueue(episode.id) ? 'Remove from Queue' : 'Add to Queue'}
+            >
+              <ListPlus className="w-4 h-4" />
+              <span>{isInQueue(episode.id) ? 'Queued' : 'Queue'}</span>
+            </motion.button>
+
+            {isXButtonEp && (
+              <a
+                href={buildXButtonYouTubeSearchUrl(episode)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[48px] px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border bg-[#ec4899]/15 hover:bg-[#ec4899]/25 text-[#f472b6] border-[#ec4899]/40"
+                title="Watch X Button episode on YouTube"
+              >
+                <Youtube className="w-4 h-4" />
+                <span>Video</span>
+              </a>
+            )}
 
             <motion.button
               whileTap={{ scale: 0.94 }}

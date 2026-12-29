@@ -10,6 +10,9 @@ import { EpisodeArchive } from './components/EpisodeArchive';
 import { RadioStreamStation } from './components/RadioStreamStation';
 import { FullMediaPlayerScreen } from './components/FullMediaPlayerScreen';
 import { BottomNavDock, ActiveTab } from './components/BottomNavDock';
+import { FloatingMiniPlayer } from './components/FloatingMiniPlayer';
+import { UpNextQueueSheet } from './components/UpNextQueueSheet';
+import { AudioStudioSheet } from './components/AudioStudioSheet';
 import { ShowSwitcherBar } from './components/ShowSwitcherBar';
 import { ThemeIntroModal } from './components/ThemeIntroModal';
 import { PWABanner } from './components/PWABanner';
@@ -38,6 +41,7 @@ function AppContent() {
   const {
     playEpisode,
     startLiveRadio,
+    setCrossfadeGain,
     currentEpisode,
     isPlaying,
     setPlaylist,
@@ -58,14 +62,28 @@ function AppContent() {
   // Navigation: 'radio' (Explore), 'archive' (Vault), 'player' (Full Player)
   const [activeTab, setActiveTab] = useState<ActiveTab>('radio');
 
-  // Opening Theme Intro Modal (shows on startup unless user checked "Don't show again")
+  // Opening Theme Intro Modal (skipped automatically if opening a shared ?ep=... timestamp deep-link)
   const [showThemeIntro, setShowThemeIntro] = useState<boolean>(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('ep')) return false;
       return localStorage.getItem('cb_skip_theme_intro') !== 'true';
     } catch {
       return true;
     }
   });
+
+  // Up Next Queue / Saved Moments drawer & Audio Studio mastering sheet
+  const [isQueueSheetOpen, setIsQueueSheetOpen] = useState(false);
+  const [queueSheetInitialTab, setQueueSheetInitialTab] = useState<'queue' | 'moments'>('queue');
+  const [isAudioStudioOpen, setIsAudioStudioOpen] = useState(false);
+
+  const openQueueSheet = useCallback((tab: 'queue' | 'moments' = 'queue') => {
+    setQueueSheetInitialTab(tab);
+    setIsQueueSheetOpen(true);
+  }, []);
+
+  const deepLinkHandledRef = useRef(false);
 
   // Per-show data state so swiping between Comedy Button and X Button is instant
   const [metaByShow, setMetaByShow] = useState<Record<ShowId, PodcastMeta | null>>({
@@ -115,6 +133,31 @@ function AppContent() {
     loadShowData('comedy-button');
     loadShowData('x-button');
   }, [loadShowData]);
+
+  // Startup deep-link parser: ?ep=<episodeId>&t=<seconds>&show=<showId>
+  useEffect(() => {
+    if (deepLinkHandledRef.current || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const epId = params.get('ep');
+    if (!epId) {
+      deepLinkHandledRef.current = true;
+      return;
+    }
+
+    const showParam = params.get('show');
+    const targetShow: ShowId =
+      showParam === 'x-button' || epId.startsWith('xb-') ? 'x-button' : 'comedy-button';
+    const allLoaded = [...episodesByShow[targetShow], ...episodesByShow[targetShow === 'x-button' ? 'comedy-button' : 'x-button']];
+    const matched = allLoaded.find((e) => e.id === epId);
+    if (!matched) return;
+
+    deepLinkHandledRef.current = true;
+    const timestamp = Math.max(0, parseInt(params.get('t') || '0', 10) || 0);
+    setActiveShow(targetShow);
+    setShowThemeIntro(false);
+    playEpisode(matched, timestamp, 'archive');
+    setActiveTab('player');
+  }, [episodesByShow, playEpisode]);
 
   const switchShow = useCallback((nextShow: ShowId) => {
     setActiveShow((prev) => {
@@ -198,6 +241,8 @@ function AppContent() {
           <FullMediaPlayerScreen
             onBack={() => setActiveTab('radio')}
             onOpenNotes={(ep) => setSelectedEpisode(ep)}
+            onOpenQueue={(tab) => openQueueSheet(tab || 'queue')}
+            onOpenAudioStudio={() => setIsAudioStudioOpen(true)}
           />
         ) : (
           <AnimatePresence mode="wait" initial={false} custom={swipeDirection}>
@@ -231,10 +276,12 @@ function AppContent() {
                   showId={activeShow}
                   meta={meta}
                   episodes={episodes}
+                  episodesByShow={episodesByShow}
                   onOpenEpisode={(ep) => setSelectedEpisode(ep)}
                   onOpenPlayer={() => setActiveTab('player')}
                   onOpenSearch={() => setActiveTab('archive')}
                   onOpenIntro={() => setShowThemeIntro(true)}
+                  onOpenQueueSheet={(tab) => openQueueSheet(tab)}
                 />
               ) : (
                 <EpisodeArchive
@@ -251,6 +298,13 @@ function AppContent() {
         )}
       </main>
 
+      {/* Persistent Compact Floating Mini-Player when browsing Radio / Archive */}
+      <FloatingMiniPlayer
+        visible={activeTab !== 'player' && !showThemeIntro}
+        onExpandPlayer={() => setActiveTab('player')}
+        onOpenQueue={() => openQueueSheet('queue')}
+      />
+
       {/* Floating Pill Bottom Navigation Dock */}
       <BottomNavDock
         activeTab={activeTab}
@@ -262,6 +316,21 @@ function AppContent() {
         onPlayShuffle={handlePlayTrueRandom}
         isPlaying={isPlaying}
         hasTrack={Boolean(currentEpisode)}
+      />
+
+      {/* Up Next Queue & Greatest Hits Bottom Sheet */}
+      <UpNextQueueSheet
+        isOpen={isQueueSheetOpen}
+        initialTab={queueSheetInitialTab}
+        episodesByShow={episodesByShow}
+        onClose={() => setIsQueueSheetOpen(false)}
+        onJumpToPlayer={() => setActiveTab('player')}
+      />
+
+      {/* Audio Studio Mastering & Speed Sheet */}
+      <AudioStudioSheet
+        isOpen={isAudioStudioOpen}
+        onClose={() => setIsAudioStudioOpen(false)}
       />
 
       {/* Code-split Modal Dialogues - Rendered on-demand */}
@@ -312,8 +381,13 @@ function AppContent() {
         isOpen={showThemeIntro}
         onClose={() => setShowThemeIntro(false)}
         onEnterBroadcast={() => {
-          startLiveRadio(activeShow);
+          setCrossfadeGain(1);
+          startLiveRadio(activeShow, { initialGain: 1 });
         }}
+        onStartBroadcastFadeIn={() => {
+          startLiveRadio(activeShow, { initialGain: 0.01 });
+        }}
+        onBroadcastFadeProgress={setCrossfadeGain}
       />
 
       {/* Ambient Mobile PWA Install Banner */}

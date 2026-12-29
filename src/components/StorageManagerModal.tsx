@@ -38,7 +38,10 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
     refreshOfflineIds,
     removeOfflineEpisode,
     currentEpisode,
-    isPlaying
+    isPlaying,
+    autoDownloadSettings,
+    updateAutoDownloadSettings,
+    isAutoDownloading,
   } = useAudio();
 
   const [quota, setQuota] = useState<StorageQuotaInfo | null>(null);
@@ -213,6 +216,103 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                     {quota ? quota.episodesCount : 0}
                   </strong>
                 </span>
+              </div>
+            </div>
+
+            {/* Smart Auto-Download Settings */}
+            <div className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-100">
+                    Smart Auto-Download
+                  </h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Keep latest X Button episodes ready offline automatically
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(10);
+                    updateAutoDownloadSettings({ enabled: !autoDownloadSettings.enabled });
+                  }}
+                  aria-label="Toggle Smart Auto-Download"
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
+                    autoDownloadSettings.enabled ? 'bg-[#ec4899] justify-end' : 'bg-zinc-700 justify-start'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow" />
+                </button>
+              </div>
+
+              {autoDownloadSettings.enabled && (
+                <div className="pt-2 border-t border-zinc-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-zinc-300">Keep latest episodes cached</span>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3].map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic(8);
+                            updateAutoDownloadSettings({ maxEpisodes: count });
+                          }}
+                          className={`w-9 h-8 rounded-lg font-mono text-xs font-bold cursor-pointer transition-colors ${
+                            autoDownloadSettings.maxEpisodes === count
+                              ? 'bg-[#ec4899] text-white'
+                              : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                          }`}
+                        >
+                          {count}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-zinc-300">Wi-Fi only (skip on cellular)</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic(8);
+                        updateAutoDownloadSettings({ wifiOnly: !autoDownloadSettings.wifiOnly });
+                      }}
+                      className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center cursor-pointer ${
+                        autoDownloadSettings.wifiOnly ? 'bg-[#facc15] justify-end' : 'bg-zinc-700 justify-start'
+                      }`}
+                      aria-label="Toggle Wi-Fi only auto-download"
+                    >
+                      <span className="w-4 h-4 rounded-full bg-black shadow" />
+                    </button>
+                  </div>
+
+                  {isAutoDownloading && (
+                    <p className="text-[11px] font-mono text-[#f472b6] flex items-center gap-1.5">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <span>Caching latest X Button episodes in background...</span>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-zinc-800 flex items-center justify-between gap-2 text-xs">
+                <span className="text-zinc-300">Auto-delete download after finished</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(8);
+                    updateAutoDownloadSettings({
+                      autoDeleteFinished: !autoDownloadSettings.autoDeleteFinished,
+                    });
+                  }}
+                  className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center cursor-pointer ${
+                    autoDownloadSettings.autoDeleteFinished ? 'bg-[#facc15] justify-end' : 'bg-zinc-700 justify-start'
+                  }`}
+                  aria-label="Toggle auto-delete after finished"
+                >
+                  <span className="w-4 h-4 rounded-full bg-black shadow" />
+                </button>
               </div>
             </div>
 
