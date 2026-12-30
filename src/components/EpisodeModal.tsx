@@ -21,9 +21,7 @@ import {
   Loader2,
   ListPlus,
   ListStart,
-  Youtube,
 } from 'lucide-react';
-import { buildXButtonYouTubeSearchUrl } from '../utils/youtube';
 import { ComedyPlayButton } from './ComedyPlayButton';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { SPRING_SHEET, SPRING_TAP } from './MotionPrimitives';
@@ -70,7 +68,6 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
 
   if (!episode) return null;
 
-  const isXButtonEp = episode.showId === 'x-button' || episode.id.startsWith('xb-');
   const isCurrentEpisode = currentEpisode?.id === episode.id;
   const isCurrentPlaying = isCurrentEpisode && isPlaying;
   const isCurrentBuffering = isCurrentEpisode && isBuffering;
@@ -107,9 +104,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
   const isFinale = num && num >= 500 && num <= 550;
 
   let eraLabel = 'Classic Era (2014–2017)';
-  if (isXButtonEp) {
-    eraLabel = 'The X Button';
-  } else if (isAnthony) {
+  if (isAnthony) {
     eraLabel = 'Anthony Era (2011–2014)';
   } else if (isFinale) {
     eraLabel = 'Final Era (Ep 500+)';
@@ -119,9 +114,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
     eraLabel = 'Special Episode';
   }
 
-  const eraHosts = isXButtonEp
-    ? 'Brian Altano, Scott Bromley, Ryan Scott, Max Scoville'
-    : isAnthony
+  const eraHosts = isAnthony
     ? 'Brian Altano, Scott Bromley, Anthony Gallegos, Ryan Scott, Max Scoville'
     : isKristin
     ? 'Brian Altano, Scott Bromley, Kristin Van De Yar, Ryan Scott, Max Scoville'
@@ -172,11 +165,11 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
             <div className="min-w-0 space-y-1">
               <p className="text-[11px] font-semibold text-zinc-400 tabular-nums">
                 {episode.episodeNumber ? (
-                  <span className={isXButtonEp ? 'text-[#EC4899]' : 'text-[#FACC15]'}>
-                    {isXButtonEp ? `XB ${episode.episodeNumber}` : `EP ${episode.episodeNumber}`}
+                  <span className="text-[#FACC15]">
+                    {`EP ${episode.episodeNumber}`}
                   </span>
                 ) : (
-                  <span className={isXButtonEp ? 'text-[#EC4899]' : 'text-[#FACC15]'}>SPECIAL</span>
+                  <span className="text-[#FACC15]">SPECIAL</span>
                 )}
                 {' · '}
                 {episode.pubDate ? formatDate(episode.pubDate) : eraLabel}
@@ -223,7 +216,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
             >
               <ComedyPlayButton
                 size="sm"
-                variant={isXButtonEp ? 'pink' : 'yellow'}
+                variant="yellow"
                 isPlaying={isCurrentPlaying}
                 isBuffering={isCurrentBuffering}
                 onClick={(e) => {
@@ -282,18 +275,6 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
               <Check className={`w-3.5 h-3.5 ${listened ? 'text-[#FACC15]' : 'text-zinc-400'}`} />
               <span>{listened ? 'Played' : 'Mark Played'}</span>
             </motion.button>
-
-            {isXButtonEp && (
-              <a
-                href={buildXButtonYouTubeSearchUrl(episode)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border bg-[#EC4899]/15 hover:bg-[#EC4899]/25 text-[#F472B6] border-[#EC4899]/40"
-              >
-                <Youtube className="w-3.5 h-3.5" />
-                <span>Video</span>
-              </a>
-            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -304,9 +285,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
               onClick={() => toggleFavorite(episode.id)}
               className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                 favorited
-                  ? isXButtonEp
-                    ? 'bg-[#EC4899]/15 border-[#EC4899]/40 text-[#EC4899]'
-                    : 'bg-[#FACC15]/15 border-[#FACC15]/40 text-[#FACC15]'
+                  ? 'bg-[#FACC15]/15 border-[#FACC15]/40 text-[#FACC15]'
                   : 'bg-black border-[#1F1F22] text-zinc-400 hover:text-white'
               }`}
               title={favorited ? 'Remove favorite' : 'Favorite episode'}

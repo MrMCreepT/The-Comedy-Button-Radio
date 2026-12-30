@@ -18,6 +18,7 @@ import { recordListeningIncrement, recordEpisodeCompleted } from '../utils/liste
 import { useSleepTimer } from '../hooks/useSleepTimer';
 import { useMediaSession } from '../hooks/useMediaSession';
 import { useAudioEffects } from '../hooks/useAudioEffects';
+import { audioEffects } from '../utils/audioEffects';
 
 const QUEUE_STORAGE_KEY = 'cb_up_next_queue_v1';
 const MOMENTS_STORAGE_KEY = 'cb_saved_moments_v1';
@@ -30,16 +31,11 @@ const DEFAULT_AUTO_DOWNLOAD: AutoDownloadSettings = {
   autoDeleteFinished: true,
 };
 
-function readShowSpeed(showId: ShowId): number {
+function readSavedSpeed(): number {
   try {
-    const perShow = localStorage.getItem(`cb_playback_rate_${showId}`);
-    if (perShow) {
-      const parsed = parseFloat(perShow);
-      if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2.5) return parsed;
-    }
-    const fallback = localStorage.getItem('cb_playback_rate');
-    if (fallback) {
-      const parsed = parseFloat(fallback);
+    const saved = localStorage.getItem('cb_playback_rate') || localStorage.getItem('cb_playback_rate_comedy-button');
+    if (saved) {
+      const parsed = parseFloat(saved);
       if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2.5) return parsed;
     }
   } catch {}
@@ -136,11 +132,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [playbackRatesByShow, setPlaybackRatesByShow] = useState<Record<ShowId, number>>(() => ({
-    'comedy-button': readShowSpeed('comedy-button'),
-    'x-button': readShowSpeed('x-button'),
-  }));
-  const [playbackRate, setRate] = useState<number>(() => readShowSpeed('comedy-button'));
+  const [playbackRate, setRate] = useState<number>(() => readSavedSpeed());
   const [volume, setVol] = useState(0.9);
   const [isMuted, setIsMuted] = useState(false);
   const [playMode, setPlayModeState] = useState<'radio' | 'archive'>('radio');
@@ -180,7 +172,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return DEFAULT_AUTO_DOWNLOAD;
   });
   const [isAutoDownloading, setIsAutoDownloading] = useState(false);
-  const [xButtonFeedLoadedTick, setXButtonFeedLoadedTick] = useState(0);
+  const [feedLoadedTick, setFeedLoadedTick] = useState(0);
 
   const [listenedIds, setListenedIds] = useState<Set<string>>(() => {
     try {
@@ -206,14 +198,9 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const currentEpisodeRef = useRef<Episode | null>(null);
   const playModeRef = useRef<'radio' | 'archive'>('radio');
   const playlistRef = useRef<Episode[]>([]);
-  const playlistsByShowRef = useRef<Record<ShowId, Episode[]>>({
-    'comedy-button': [],
-    'x-button': [],
-  });
   const [playlist, setPlaylistState] = useState<Episode[]>([]);
   const isPlayingRef = useRef(false);
   const playbackRateRef = useRef(playbackRate);
-  const playbackRatesByShowRef = useRef(playbackRatesByShow);
   const volumeRef = useRef(volume);
   const isMutedRef = useRef(isMuted);
   const queueRef = useRef<Episode[]>(queue);
@@ -254,12 +241,14 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   playModeRef.current = playMode;
   isPlayingRef.current = isPlaying;
   playbackRateRef.current = playbackRate;
-  playbackRatesByShowRef.current = playbackRatesByShow;
   volumeRef.current = volume;
   isMutedRef.current = isMuted;
   queueRef.current = queue;
   autoDownloadSettingsRef.current = autoDownloadSettings;
   listenedIdsRef.current = listenedIds;
+
+  const enableDspStreamRef = useRef<() => void>(() => {});
+  const disableAllDspRef = useRef<() => void>(() => {});
 
   const {
     voiceBoostEnabled,
@@ -268,6 +257,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     toggleLoudnessLeveling,
     trimSilenceEnabled,
     toggleTrimSilence,
+    disableAllDsp,
     isTrimmingSilence,
     anyDspEnabled,
   } = useAudioEffects({
@@ -275,8 +265,10 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     currentEpisodeRef,
     playbackRateRef,
     isPlaying,
+    onEnableDspStream: () => enableDspStreamRef.current(),
   });
   anyDspEnabledRef.current = anyDspEnabled;
+  disableAllDspRef.current = disableAllDsp;
   offlineDownloadedIdsRef.current = offlineDownloadedIds;
 
   const playPreviousEpisodeRef = useRef<() => void>(() => {});
@@ -326,12 +318,11 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [refreshOfflineIds]);
 
 
-  const setPlaylist = useCallback((episodes: Episode[], showId: ShowId = 'comedy-button') => {
-    playlistsByShowRef.current[showId] = episodes;
+  const setPlaylist = useCallback((episodes: Episode[], _showId: ShowId = 'comedy-button') => {
     playlistRef.current = episodes;
     setPlaylistState(episodes);
-    if (showId === 'x-button' && episodes.length > 0) {
-      setXButtonFeedLoadedTick((t) => t + 1);
+    if (episodes.length > 0) {
+      setFeedLoadedTick((t) => t + 1);
     }
   }, []);
 
@@ -344,39 +335,28 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     onEndedCallbackRef.current = cb;
   };
 
-  // Pre-load episode datasets for offline/client deterministic calculations
+  // Pre-load episode dataset for offline/client deterministic calculations
   useEffect(() => {
-    getEpisodes(undefined, undefined, undefined, undefined, undefined, 'comedy-button')
+    getEpisodes()
       .then(({ episodes }) => {
-        if (playlistsByShowRef.current['comedy-button'].length === 0) {
-          playlistsByShowRef.current['comedy-button'] = episodes;
-        }
         if (playlistRef.current.length === 0) {
           playlistRef.current = episodes;
           setPlaylistState(episodes);
         }
-      })
-      .catch(console.error);
-
-    getEpisodes(undefined, undefined, undefined, undefined, undefined, 'x-button')
-      .then(({ episodes }) => {
-        if (playlistsByShowRef.current['x-button'].length === 0) {
-          playlistsByShowRef.current['x-button'] = episodes;
-        }
         if (episodes.length > 0) {
-          setXButtonFeedLoadedTick((t) => t + 1);
+          setFeedLoadedTick((t) => t + 1);
         }
       })
       .catch(console.error);
   }, []);
 
-  // Smart Auto-Download: silently cache latest X Button episodes when enabled
+  // Smart Auto-Download: silently cache latest unplayed episodes when enabled
   useEffect(() => {
     if (!autoDownloadSettings.enabled) return;
     if (autoDownloadRunningRef.current) return;
 
-    const xEpisodes = playlistsByShowRef.current['x-button'];
-    if (!xEpisodes || xEpisodes.length === 0) return;
+    const availableEpisodes = playlistRef.current;
+    if (!availableEpisodes || availableEpisodes.length === 0) return;
 
     // Respect Wi-Fi Only preference when browser exposes Network Information API
     if (autoDownloadSettings.wifiOnly && typeof navigator !== 'undefined') {
@@ -388,7 +368,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
-    const candidates = xEpisodes
+    const candidates = availableEpisodes
       .filter((ep) => Boolean(ep.audioUrl) && !listenedIdsRef.current.has(ep.id))
       .slice(0, Math.max(1, Math.min(3, autoDownloadSettings.maxEpisodes)))
       .filter((ep) => !offlineDownloadedIdsRef.current.has(ep.id));
@@ -421,7 +401,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => {
       cancelled = true;
     };
-  }, [autoDownloadSettings.enabled, autoDownloadSettings.maxEpisodes, autoDownloadSettings.wifiOnly, xButtonFeedLoadedTick, refreshOfflineIds]);
+  }, [autoDownloadSettings.enabled, autoDownloadSettings.maxEpisodes, autoDownloadSettings.wifiOnly, feedLoadedTick, refreshOfflineIds]);
 
   const parseDurationStr = (durStr?: string): number => {
     if (!durStr) return 0;
@@ -451,11 +431,125 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const releaseAudioElement = useCallback((el: HTMLAudioElement | null | undefined) => {
     if (!el) return;
     try {
+      if (audioEffects.isElementBound(el)) {
+        audioEffects.detachCurrentElement();
+      }
       el.pause();
       el.removeAttribute('src');
       el.load();
     } catch {}
   }, []);
+
+  const replaceWithFreshAudioElement = useCallback(
+    (options: { crossOriginAnonymous: boolean }): HTMLAudioElement | null => {
+      if (!attachAudioElementRef.current) return audioRef.current;
+
+      const oldAudio = audioRef.current;
+      detachCurrentAudioRef.current?.();
+      releaseAudioElement(oldAudio);
+
+      const fresh = new Audio();
+      fresh.preload = 'auto';
+      fresh.setAttribute('x-webkit-airplay', 'allow');
+      if (options.crossOriginAnonymous) {
+        fresh.crossOrigin = 'anonymous';
+      }
+      if ('preservesPitch' in fresh) {
+        (fresh as any).preservesPitch = true;
+      }
+      fresh.playbackRate = playbackRateRef.current;
+      fresh.volume = isMutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current * fadeGainRef.current));
+
+      audioRef.current = fresh;
+      detachCurrentAudioRef.current = attachAudioElementRef.current(fresh);
+      return fresh;
+    },
+    [releaseAudioElement]
+  );
+
+  // Seamless user-gesture-safe swap from direct CDN stream onto a CORS-enabled proxied stream for Web Audio DSP
+  const enableDspStream = useCallback(() => {
+    const oldAudio = audioRef.current;
+    const ep = currentEpisodeRef.current;
+    if (!oldAudio || !ep || !ep.audioUrl) return;
+
+    // On native mobile builds without a local Express server, keep direct playback uninterrupted
+    if (isNativeMobileApp()) {
+      return;
+    }
+
+    const currentPos = Number.isFinite(oldAudio.currentTime) ? Math.max(0, oldAudio.currentTime) : 0;
+    const wasPlaying = !oldAudio.paused || isPlayingRef.current;
+
+    const seqId = ++loadSequenceRef.current;
+    autoplayPendingRef.current = wasPlaying;
+    errorRetriedSeqRef.current = null;
+    preloadedEpisodeIdRef.current = null;
+    if (wasPlaying) {
+      setIsBuffering(true);
+    }
+
+    const fresh = replaceWithFreshAudioElement({ crossOriginAnonymous: true });
+    if (!fresh) return;
+
+    const roundedPos = Math.floor(currentPos);
+    const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(ep.audioUrl)}${roundedPos > 0 ? `#t=${roundedPos}` : ''}`;
+
+    let seekApplied = false;
+    const applyPosAndPlay = () => {
+      if (loadSequenceRef.current !== seqId || audioRef.current !== fresh) return;
+      if (currentPos > 0 && !seekApplied) {
+        seekApplied = true;
+        const dur = fresh.duration;
+        const maxSeek = Number.isFinite(dur) && dur > 5 ? Math.max(0, dur - 2) : currentPos;
+        const target = Math.min(currentPos, maxSeek);
+        if (Math.abs(fresh.currentTime - target) > 2) {
+          try {
+            fresh.currentTime = target;
+          } catch {}
+        }
+      }
+      audioEffects.init(fresh);
+      audioEffects.resume();
+      if (wasPlaying && autoplayPendingRef.current && fresh.paused) {
+        fresh.play().catch((err) => {
+          if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError') {
+            autoplayPendingRef.current = false;
+            setIsPlaying(false);
+            setIsBuffering(false);
+          }
+        });
+      }
+    };
+
+    fresh.addEventListener('loadedmetadata', applyPosAndPlay, { once: true });
+    fresh.addEventListener('canplay', applyPosAndPlay, { once: true });
+
+    try {
+      fresh.src = proxyUrl;
+      // Attach DSP graph synchronously inside the user gesture on the new CORS-safe element
+      audioEffects.init(fresh);
+      audioEffects.resume();
+      if (wasPlaying) {
+        const p = fresh.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (loadSequenceRef.current === seqId) {
+              autoplayPendingRef.current = false;
+              setIsPlaying(true);
+              setIsBuffering(false);
+            }
+          }).catch(() => {
+            // Will retry automatically on loadedmetadata / canplay
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('[AudioContext] DSP stream swap note:', err);
+    }
+  }, [replaceWithFreshAudioElement]);
+
+  enableDspStreamRef.current = enableDspStream;
 
   const clearWarmPool = useCallback((exceptEpisodeId?: string) => {
     for (const [id, entry] of warmPoolRef.current.entries()) {
@@ -630,16 +724,14 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       preloadedEpisodeIdRef.current = null;
     }
 
+    // If DSP is OFF and the current <audio> element was previously bound to Web Audio,
+    // swap to a fresh unbound <audio> element so direct non-CORS CDN streaming never gets zero-muted.
+    if (!isPreloadedMatch && !anyDspEnabledRef.current && audioEffects.isElementBound(audioRef.current)) {
+      replaceWithFreshAudioElement({ crossOriginAnonymous: false });
+    }
+
     const audio = audioRef.current;
     if (!audio) return;
-
-    // Apply per-show remembered playback speed automatically
-    const epShowId: ShowId = episode.showId === 'x-button' || episode.id.startsWith('xb-') ? 'x-button' : 'comedy-button';
-    const rememberedSpeed = playbackRatesByShowRef.current[epShowId] || 1;
-    if (playbackRateRef.current !== rememberedSpeed) {
-      playbackRateRef.current = rememberedSpeed;
-      setRate(rememberedSpeed);
-    }
 
     // Revoke previous blob url if we are switching to a fresh source
     if (!isPreloadedMatch && currentObjectUrlRef.current) {
@@ -760,6 +852,10 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         audio.pause();
         audio.preload = 'auto';
         audio.src = urlToPlay;
+        if (anyDspEnabledRef.current && audioEffects.canProcessElement(audio)) {
+          audioEffects.unlockContext();
+          audioEffects.init(audio);
+        }
       } catch (e) {
         console.warn('Error setting audio src:', e);
         setIsBuffering(false);
@@ -818,14 +914,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       console.warn('castService.loadMediaOnCast warning:', err);
     }
-  }, [buildStreamUrl, clearWarmPool, releaseAudioElement, updateMediaSession]);
-
-  const getEpisodeShowId = (ep?: Episode | null): ShowId => {
-    if (ep?.showId === 'x-button' || ep?.id?.startsWith('xb-')) {
-      return 'x-button';
-    }
-    return 'comedy-button';
-  };
+  }, [buildStreamUrl, clearWarmPool, releaseAudioElement, replaceWithFreshAudioElement, updateMediaSession]);
 
   // Resolve the exact upcoming episode (Queue #1 -> Live Radio next slot -> Archive next episode)
   const resolveUpcomingEpisode = useCallback((currentEp?: Episode | null): {
@@ -846,14 +935,12 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
-    const targetShow: ShowId = getEpisodeShowId(currentEp);
-    const showEpisodes = playlistsByShowRef.current[targetShow];
-    const episodes = showEpisodes && showEpisodes.length > 0 ? showEpisodes : playlistRef.current;
+    const episodes = playlistRef.current;
     if (!episodes || episodes.length === 0) return null;
 
     if (playModeRef.current === 'radio') {
       try {
-        const timeline = computeClientStreamTimeline(episodes, targetShow);
+        const timeline = computeClientStreamTimeline(episodes);
         let nextEpisode = timeline.onAir.episode;
         let offset = Math.max(0, timeline.onAir.currentOffsetSeconds || 0);
         if (
@@ -939,14 +1026,13 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const previousEp = endedEpisode !== undefined ? endedEpisode : currentEpisodeRef.current;
-    const targetShow: ShowId = getEpisodeShowId(previousEp);
 
     const advanceWithEpisodes = (episodes: Episode[]) => {
       if (!episodes || episodes.length === 0) return;
 
       if (playModeRef.current === 'radio') {
         try {
-          const timeline = computeClientStreamTimeline(episodes, targetShow);
+          const timeline = computeClientStreamTimeline(episodes);
           let nextEpisode = timeline.onAir.episode;
           let offset = Math.max(0, timeline.onAir.currentOffsetSeconds || 0);
 
@@ -970,7 +1056,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           console.error('Failed to compute next radio episode on air:', err);
         }
       } else {
-        // Archive mode: Advance to next playable episode in the same show starting from 00:00
+        // Archive mode: Advance to next playable episode starting from 00:00
         const playable = episodes.filter((e) => Boolean(e.audioUrl));
         const pool = playable.length > 0 ? playable : episodes;
         const currentIndex = pool.findIndex((e) => e.id === previousEp?.id);
@@ -983,15 +1069,13 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     };
 
-    const showEpisodes = playlistsByShowRef.current[targetShow];
-    const episodes = showEpisodes && showEpisodes.length > 0 ? showEpisodes : playlistRef.current;
+    const episodes = playlistRef.current;
     if (episodes && episodes.length > 0) {
       advanceWithEpisodes(episodes);
     } else {
-      getEpisodes(undefined, undefined, undefined, undefined, undefined, targetShow)
+      getEpisodes()
         .then(({ episodes: fetched }) => {
           if (fetched && fetched.length > 0) {
-            playlistsByShowRef.current[targetShow] = fetched;
             if (playlistRef.current.length === 0) {
               playlistRef.current = fetched;
               setPlaylistState(fetched);
@@ -1021,9 +1105,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const current = currentEpisodeRef.current;
-    const targetShow = getEpisodeShowId(current);
-    const showEpisodes = playlistsByShowRef.current[targetShow];
-    const episodes = showEpisodes && showEpisodes.length > 0 ? showEpisodes : playlistRef.current;
+    const episodes = playlistRef.current;
     if (!episodes || episodes.length === 0) return;
 
     const currentIndex = episodes.findIndex((e) => e.id === current?.id);
@@ -1224,34 +1306,47 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           errorRetriedSeqRef.current = seqId;
           const isNative = isNativeMobileApp();
           const usingProxy = audio.src.includes('/api/audio-proxy');
-          const fallbackUrl = isNative
+          const fallbackToDirect = isNative || usingProxy;
+          const fallbackUrl = fallbackToDirect
             ? episode.audioUrl
-            : usingProxy
-              ? episode.audioUrl
-              : `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
-          const resumePos = audio.currentTime || 0;
-          console.log(`[AudioContext] Attempting playback recovery for "${episode.title}" via ${isNative || usingProxy ? 'direct CDN' : 'proxy'}...`);
+            : `/api/audio-proxy?url=${encodeURIComponent(episode.audioUrl)}`;
+          const resumePos = Number.isFinite(audio.currentTime) && audio.currentTime > 0 ? audio.currentTime : 0;
+          console.log(`[AudioContext] Attempting playback recovery for "${episode.title}" via ${fallbackToDirect ? 'direct CDN' : 'proxy'}...`);
 
-          if (isNative || usingProxy) {
-            audio.removeAttribute('crossOrigin');
+          // If proxy failed (e.g. static hosting or transient proxy error), disable DSP and swap to
+          // a fresh UNBOUND <audio> element so Web Audio CORS tainting never silences direct playback.
+          let targetEl: HTMLAudioElement | null = audio;
+          if (fallbackToDirect) {
+            if (usingProxy) {
+              disableAllDspRef.current();
+            }
+            if (audioEffects.isElementBound(audio)) {
+              targetEl = replaceWithFreshAudioElement({ crossOriginAnonymous: false });
+            } else {
+              audio.removeAttribute('crossOrigin');
+            }
           }
-          autoplayPendingRef.current = true;
-          audio.src = fallbackUrl;
 
+          if (!targetEl) return;
+
+          autoplayPendingRef.current = true;
+          targetEl.src = fallbackUrl;
+
+          const activeEl = targetEl;
           const onMetadata = () => {
-            if (loadSequenceRef.current !== seqId || audioRef.current !== audio) return;
+            if (loadSequenceRef.current !== seqId || audioRef.current !== activeEl) return;
             if (resumePos > 0) {
               try {
-                audio.currentTime = resumePos;
+                activeEl.currentTime = resumePos;
               } catch {}
             }
-            audio.play().catch((playErr) => {
+            activeEl.play().catch((playErr) => {
               console.warn('[AudioContext] Recovery playback error:', playErr);
               setIsPlaying(false);
             });
           };
-          audio.addEventListener('loadedmetadata', onMetadata, { once: true });
-          audio.play().catch(() => {});
+          activeEl.addEventListener('loadedmetadata', onMetadata, { once: true });
+          activeEl.play().catch(() => {});
         } else {
           autoplayPendingRef.current = false;
           setIsPlaying(false);
@@ -1401,7 +1496,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  const startLiveRadio = useCallback(async (showId: ShowId = 'comedy-button', options?: { initialGain?: number }) => {
+  const startLiveRadio = useCallback(async (_showId: ShowId = 'comedy-button', options?: { initialGain?: number }) => {
     try {
       const nextGain =
         typeof options?.initialGain === 'number' && Number.isFinite(options.initialGain)
@@ -1415,11 +1510,11 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setPlayModeState('radio');
       playModeRef.current = 'radio';
 
-      // Fast synchronous path: compute live on-air slot from already-loaded show episodes
+      // Fast synchronous path: compute live on-air slot from already-loaded episodes
       // so audio.play() runs inside the user click gesture and hits the preloaded buffer immediately
-      const cachedShowEpisodes = playlistsByShowRef.current[showId];
-      if (cachedShowEpisodes && cachedShowEpisodes.length > 0) {
-        const localTimeline = computeClientStreamTimeline(cachedShowEpisodes, showId);
+      const cachedEpisodes = playlistRef.current;
+      if (cachedEpisodes && cachedEpisodes.length > 0) {
+        const localTimeline = computeClientStreamTimeline(cachedEpisodes);
         if (localTimeline?.onAir?.episode) {
           const offset = Math.max(0, localTimeline.onAir.currentOffsetSeconds || 0);
           loadAndPlayEpisode(localTimeline.onAir.episode, offset, 'radio');
@@ -1427,7 +1522,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
 
-      const timeline = await getStreamTimeline(showId);
+      const timeline = await getStreamTimeline();
       if (timeline?.onAir?.episode) {
         const offset = Math.max(0, timeline.onAir.currentOffsetSeconds || 0);
         loadAndPlayEpisode(timeline.onAir.episode, offset, 'radio');
@@ -1560,19 +1655,12 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setIsBuffering(false);
   }, []);
 
-  const setPlaybackRate = useCallback((rate: number, explicitShowId?: ShowId) => {
+  const setPlaybackRate = useCallback((rate: number, _explicitShowId?: ShowId) => {
     const safeRate = Math.max(0.5, Math.min(2.5, Number(rate) || 1));
-    const targetShow = explicitShowId || getEpisodeShowId(currentEpisodeRef.current);
     setRate(safeRate);
     playbackRateRef.current = safeRate;
-    setPlaybackRatesByShow((prev) => {
-      const next = { ...prev, [targetShow]: safeRate };
-      playbackRatesByShowRef.current = next;
-      return next;
-    });
     try {
       localStorage.setItem('cb_playback_rate', String(safeRate));
-      localStorage.setItem(`cb_playback_rate_${targetShow}`, String(safeRate));
     } catch {}
     if (audioRef.current) {
       if ('preservesPitch' in audioRef.current) {
@@ -1582,8 +1670,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  const getShowPlaybackRate = useCallback((showId: ShowId) => {
-    return playbackRatesByShowRef.current[showId] || 1;
+  const getShowPlaybackRate = useCallback((_showId: ShowId) => {
+    return playbackRateRef.current || 1;
   }, []);
 
   // Up Next Queue Actions
@@ -1655,11 +1743,10 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const saveMoment = useCallback((episode: Episode, timestampSeconds: number, note: string = ''): SavedMoment => {
     triggerHaptic(14);
-    const showId = getEpisodeShowId(episode);
     const moment: SavedMoment = {
       id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       episodeId: episode.id,
-      showId,
+      showId: 'comedy-button',
       episodeTitle: episode.title,
       episodeNumber: episode.episodeNumber,
       imageUrl: episode.imageUrl,
@@ -1684,11 +1771,9 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const buildMomentShareUrl = useCallback((episode: Episode, timestampSeconds: number): string => {
     if (typeof window === 'undefined') return '';
-    const showId = getEpisodeShowId(episode);
     const url = new URL(window.location.href);
     url.searchParams.set('ep', episode.id);
     url.searchParams.set('t', String(Math.max(0, Math.floor(timestampSeconds))));
-    url.searchParams.set('show', showId);
     return url.toString();
   }, []);
 

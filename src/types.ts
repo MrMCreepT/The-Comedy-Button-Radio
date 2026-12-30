@@ -1,4 +1,4 @@
-export type ShowId = 'comedy-button' | 'x-button';
+export type ShowId = 'comedy-button';
 
 export interface Episode {
   id: string;
@@ -27,7 +27,6 @@ export interface PodcastMeta {
   title: string;
   description: string;
   link: string;
-  youtubeUrl?: string;
   imageUrl: string;
   author: string;
   totalEpisodes: number;

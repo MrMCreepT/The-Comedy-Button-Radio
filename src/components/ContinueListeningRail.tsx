@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Episode, ShowId } from '../types';
+import { Episode } from '../types';
 import { useAudio } from '../context/AudioContext';
 import { getAllResumePointsSync } from '../utils/offlineStorage';
 import { getArtworkUrl, handleImageError } from '../utils/assets';
@@ -8,13 +8,13 @@ import { triggerHaptic } from '../utils/haptics';
 import { Play, X, Bookmark, ListMusic } from 'lucide-react';
 
 interface ContinueListeningRailProps {
-  episodesByShow: Record<ShowId, Episode[]>;
+  episodes: Episode[];
   onOpenPlayer: () => void;
   onOpenQueueSheet: (tab: 'queue' | 'moments') => void;
 }
 
 export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
-  episodesByShow,
+  episodes,
   onOpenPlayer,
   onOpenQueueSheet,
 }) => {
@@ -31,14 +31,11 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
 
   const episodeLookup = useMemo(() => {
     const map = new Map<string, Episode>();
-    for (const ep of episodesByShow['comedy-button'] || []) {
-      map.set(ep.id, ep);
-    }
-    for (const ep of episodesByShow['x-button'] || []) {
+    for (const ep of episodes) {
       map.set(ep.id, ep);
     }
     return map;
-  }, [episodesByShow]);
+  }, [episodes]);
 
   const inProgressItems = useMemo(() => {
     void resumeRevision;
@@ -107,7 +104,6 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
           className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory"
         >
           {inProgressItems.map(({ point, episode, remaining, pct }) => {
-            const isX = episode.showId === 'x-button' || episode.id.startsWith('xb-');
             const isActive = currentEpisode?.id === episode.id && isPlaying;
             return (
               <div
@@ -137,11 +133,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                       <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
                         <Play
                           className={`w-4 h-4 fill-current ${
-                            isActive
-                              ? isX
-                                ? 'text-[#EC4899]'
-                                : 'text-[#FACC15]'
-                              : 'text-white'
+                            isActive ? 'text-[#FACC15]' : 'text-white'
                           }`}
                         />
                       </div>
@@ -152,7 +144,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                         {episode.title}
                       </p>
                       <p className="text-[11px] text-neutral-400 truncate mt-0.5 tabular-nums">
-                        <span className={isX ? 'text-[#EC4899] font-semibold' : 'text-[#FACC15] font-semibold'}>
+                        <span className="text-[#FACC15] font-semibold">
                           {remaining > 0 ? `${Math.max(1, Math.round(remaining / 60))}m left` : formatSeconds(point.currentTime)}
                         </span>
                         {' · '}
@@ -177,7 +169,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
 
                 <div className="h-[2px] w-full bg-[#161618]">
                   <div
-                    className={`h-full ${isX ? 'bg-[#EC4899]' : 'bg-[#FACC15]'}`}
+                    className="h-full bg-[#FACC15]"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

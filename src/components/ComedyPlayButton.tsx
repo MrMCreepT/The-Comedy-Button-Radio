@@ -8,7 +8,7 @@ export interface ComedyPlayButtonProps {
   isBuffering?: boolean;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   size?: 'sm' | 'md' | 'lg' | 'xl';
-  variant?: 'yellow' | 'red' | 'white' | 'pink';
+  variant?: 'yellow' | 'red' | 'white';
   disabled?: boolean;
   className?: string;
   title?: string;
@@ -40,8 +40,6 @@ export const ComedyPlayButton: React.FC<ComedyPlayButtonProps> = ({
   const variantClasses =
     variant === 'white'
       ? 'bg-white text-black hover:bg-neutral-200 active:bg-neutral-300'
-      : variant === 'pink'
-      ? 'bg-[#EC4899] text-white hover:bg-[#DB2777] active:bg-[#BE185D]'
       : 'bg-[#FACC15] text-black hover:bg-[#EAB308] active:bg-[#CA8A04]';
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Episode, SavedMoment, ShowId } from '../types';
+import { Episode, SavedMoment } from '../types';
 import { useAudio } from '../context/AudioContext';
 import { getArtworkUrl, handleImageError } from '../utils/assets';
 import { formatSeconds, stripShowPrefix } from '../utils/format';
@@ -22,7 +22,7 @@ import {
 interface UpNextQueueSheetProps {
   isOpen: boolean;
   initialTab?: 'queue' | 'moments';
-  episodesByShow: Record<ShowId, Episode[]>;
+  episodes: Episode[];
   onClose: () => void;
   onJumpToPlayer: () => void;
 }
@@ -30,7 +30,7 @@ interface UpNextQueueSheetProps {
 export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
   isOpen,
   initialTab = 'queue',
-  episodesByShow,
+  episodes,
   onClose,
   onJumpToPlayer,
 }) => {
@@ -61,16 +61,12 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
     onClose,
   });
 
-  const findEpisodeById = (episodeId: string, showId: ShowId): Episode | undefined => {
-    const primary = episodesByShow[showId] || [];
-    const foundPrimary = primary.find((e) => e.id === episodeId);
-    if (foundPrimary) return foundPrimary;
-    const otherShow: ShowId = showId === 'x-button' ? 'comedy-button' : 'x-button';
-    return (episodesByShow[otherShow] || []).find((e) => e.id === episodeId);
+  const findEpisodeById = (episodeId: string): Episode | undefined => {
+    return episodes.find((e) => e.id === episodeId);
   };
 
   const handlePlayMoment = (moment: SavedMoment) => {
-    const ep = findEpisodeById(moment.episodeId, moment.showId);
+    const ep = findEpisodeById(moment.episodeId);
     if (!ep) return;
     triggerHaptic(12);
     playEpisode(ep, moment.timestampSeconds, 'archive');
@@ -79,9 +75,9 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
   };
 
   const handleCopyMomentLink = async (moment: SavedMoment) => {
-    const ep = findEpisodeById(moment.episodeId, moment.showId) || ({
+    const ep = findEpisodeById(moment.episodeId) || ({
       id: moment.episodeId,
-      showId: moment.showId,
+      showId: 'comedy-button',
       title: moment.episodeTitle,
     } as Episode);
     const shareUrl = buildMomentShareUrl(ep, moment.timestampSeconds);
@@ -221,11 +217,7 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                             {stripShowPrefix(currentEpisode.title)}
                           </p>
                           <p className="text-[11px] text-zinc-400 mt-0.5">
-                            {currentEpisode.showId === 'x-button' || currentEpisode.id.startsWith('xb-')
-                              ? 'The X Button'
-                              : 'The Comedy Button'}
-                            {' · '}
-                            {isPlaying ? 'Playing' : 'Paused'}
+                            The Comedy Button · {isPlaying ? 'Playing' : 'Paused'}
                           </p>
                         </div>
                       </div>
@@ -260,9 +252,7 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {queue.map((ep, idx) => {
-                        const isX = ep.showId === 'x-button' || ep.id.startsWith('xb-');
-                        return (
+                      {queue.map((ep, idx) => (
                           <div
                             key={ep.id}
                             className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-black border border-[#1F1F22] hover:border-white/15 transition-colors"
@@ -289,11 +279,9 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                                   {stripShowPrefix(ep.title)}
                                 </p>
                                 <p className="text-[11px] text-zinc-400 truncate mt-0.5 tabular-nums">
-                                  <span className={isX ? 'text-[#F472B6] font-semibold' : 'text-[#FACC15] font-semibold'}>
+                                  <span className="text-[#FACC15] font-semibold">
                                     #{idx + 1}
                                   </span>
-                                  {' · '}
-                                  {isX ? 'X Button' : 'Comedy Button'}
                                   {ep.duration ? ` · ${ep.duration}` : ''}
                                 </p>
                               </div>
@@ -331,8 +319,7 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                               </button>
                             </div>
                           </div>
-                        );
-                      })}
+                      ))}
                     </div>
                   )}
                 </>
@@ -355,7 +342,6 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                   ) : (
                     <div className="space-y-2.5">
                       {savedMoments.map((moment) => {
-                        const isX = moment.showId === 'x-button';
                         const isCopied = copiedId === moment.id;
                         return (
                           <div
@@ -389,11 +375,9 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                                   </p>
                                 )}
                                 <p className="text-[11px] text-zinc-400 mt-0.5 tabular-nums">
-                                  <span className={isX ? 'text-[#F472B6] font-semibold' : 'text-[#FACC15] font-semibold'}>
+                                  <span className="text-[#FACC15] font-semibold">
                                     @ {formatSeconds(moment.timestampSeconds)}
                                   </span>
-                                  {' · '}
-                                  {isX ? 'The X Button' : 'Comedy Button'}
                                 </p>
                               </div>
                             </button>

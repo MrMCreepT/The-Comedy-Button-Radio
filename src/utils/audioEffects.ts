@@ -2,13 +2,14 @@
  * Studio-Grade Web Audio API Mastering Engine
  * Provides:
  *  - Voice Boost (vocal clarity EQ + rumble cut)
- *  - Volume Leveling (broadcast loudness compressor + makeup gain for quiet 2011 archive episodes)
+ *  - Volume Leveling (broadcast loudness compressor + makeup gain for quiet archive episodes)
  *  - Real-time RMS dB metering via AnalyserNode to drive Trim Silence
  */
 
 class AudioEffectsEngine {
   private audioCtx: AudioContext | null = null;
-  private sourceNode: MediaElementAudioSourceNode | null = null;
+  private sourceNodes = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
+  private activeSourceNode: MediaElementAudioSourceNode | null = null;
   private highpassFilter: BiquadFilterNode | null = null;
   private vocalBoostFilter: BiquadFilterNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
@@ -60,83 +61,169 @@ class AudioEffectsEngine {
     return this.isInitialized && Boolean(this.analyser);
   }
 
-  public init(audioElement: HTMLAudioElement) {
-    if (this.attachedElement === audioElement && this.isInitialized) {
-      this.applyNodeParameters();
-      return;
-    }
+  /**
+   * Returns true if this <audio> element has EVER been bound to a MediaElementAudioSourceNode.
+   * Per the Web Audio API specification, bound elements cannot play non-CORS cross-origin audio
+   * without outputting silence, so callers should swap to a fresh <audio> element when
+   * returning to direct non-CORS CDN streaming.
+   */
+  public isElementBound(audioElement: HTMLAudioElement | null | undefined): boolean {
+    if (!audioElement) return false;
+    return this.sourceNodes.has(audioElement);
+  }
 
+  /**
+   * Returns true if the audio element's source can safely feed Web Audio without CORS zero-tainting.
+   */
+  public canProcessElement(audioElement: HTMLAudioElement): boolean {
+    const src = audioElement.currentSrc || audioElement.src || '';
+    if (!src) return audioElement.crossOrigin === 'anonymous';
+    if (src.startsWith('blob:') || src.startsWith('data:')) return true;
     try {
-      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtxClass) return;
+      const parsed = new URL(src, window.location.href);
+      if (parsed.origin === window.location.origin) return true;
+    } catch {}
+    return audioElement.crossOrigin === 'anonymous';
+  }
 
-      if (!this.audioCtx) {
+  /**
+   * Must be called synchronously inside a user click/tap gesture so iOS Safari / Chrome
+   * create and unlock the AudioContext immediately without suspending output.
+   */
+  public unlockContext(): boolean {
+    try {
+      const AudioCtxClass =
+        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtxClass) return false;
+
+      if (!this.audioCtx || this.audioCtx.state === 'closed') {
         this.audioCtx = new AudioCtxClass();
-      }
-
-      // If audioElement changed (e.g. promoted warm element), reset nodes for the new element
-      if (this.attachedElement && this.attachedElement !== audioElement) {
-        try {
-          this.sourceNode?.disconnect();
-          this.highpassFilter?.disconnect();
-          this.vocalBoostFilter?.disconnect();
-          this.compressor?.disconnect();
-          this.gainNode?.disconnect();
-          this.analyser?.disconnect();
-        } catch {}
-        this.sourceNode = null;
+        this.highpassFilter = null;
+        this.vocalBoostFilter = null;
+        this.compressor = null;
+        this.gainNode = null;
+        this.analyser = null;
+        this.activeSourceNode = null;
+        this.attachedElement = null;
         this.isInitialized = false;
       }
 
-      this.attachedElement = audioElement;
+      if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
+      return true;
+    } catch (err) {
+      console.warn('Web Audio unlock bypassed:', err);
+      return false;
+    }
+  }
 
-      if (!this.sourceNode) {
+  private ensureProcessingGraph(): boolean {
+    if (!this.audioCtx) return false;
+    if (
+      this.highpassFilter &&
+      this.vocalBoostFilter &&
+      this.compressor &&
+      this.gainNode &&
+      this.analyser
+    ) {
+      return true;
+    }
+
+    // 1. Highpass filter to eliminate sub-bass mic rumble
+    this.highpassFilter = this.audioCtx.createBiquadFilter();
+    this.highpassFilter.type = 'highpass';
+    this.highpassFilter.frequency.value = 15;
+
+    // 2. Peaking filter centered around vocal intelligibility range (2.6 kHz)
+    this.vocalBoostFilter = this.audioCtx.createBiquadFilter();
+    this.vocalBoostFilter.type = 'peaking';
+    this.vocalBoostFilter.frequency.value = 2600;
+    this.vocalBoostFilter.Q.value = 1.25;
+    this.vocalBoostFilter.gain.value = 0;
+
+    // 3. Broadcast dynamic range compressor / volume leveler
+    this.compressor = this.audioCtx.createDynamicsCompressor();
+    this.compressor.attack.value = 0.004;
+    this.compressor.release.value = 0.2;
+    this.compressor.knee.value = 24;
+    this.compressor.threshold.value = -3;
+    this.compressor.ratio.value = 1;
+
+    // 4. Makeup gain node
+    this.gainNode = this.audioCtx.createGain();
+    this.gainNode.gain.value = 1;
+
+    // 5. Real-time RMS AnalyserNode for Trim Silence detection
+    this.analyser = this.audioCtx.createAnalyser();
+    this.analyser.fftSize = 512;
+    this.analyser.smoothingTimeConstant = 0.35;
+    this.timeDomainBuffer = new Float32Array(new ArrayBuffer(this.analyser.fftSize * 4));
+
+    // Wire DSP chain: Highpass -> Vocal EQ -> Compressor -> Makeup Gain -> Analyser -> Speakers
+    this.highpassFilter.connect(this.vocalBoostFilter);
+    this.vocalBoostFilter.connect(this.compressor);
+    this.compressor.connect(this.gainNode);
+    this.gainNode.connect(this.analyser);
+    this.analyser.connect(this.audioCtx.destination);
+
+    return true;
+  }
+
+  public init(audioElement: HTMLAudioElement): boolean {
+    if (!audioElement) return false;
+    if (!this.canProcessElement(audioElement)) {
+      return false;
+    }
+
+    if (this.attachedElement === audioElement && this.isInitialized && this.audioCtx && this.audioCtx.state !== 'closed') {
+      this.applyNodeParameters();
+      this.resume();
+      return true;
+    }
+
+    try {
+      if (!this.unlockContext() || !this.audioCtx) return false;
+      if (!this.ensureProcessingGraph() || !this.highpassFilter) return false;
+
+      // Disconnect previously active source node if switching elements
+      if (this.activeSourceNode && this.attachedElement !== audioElement) {
         try {
-          this.sourceNode = this.audioCtx.createMediaElementSource(audioElement);
-        } catch (sourceErr) {
-          console.warn('MediaElementSource initialization note:', sourceErr);
-          return;
-        }
+          this.activeSourceNode.disconnect();
+        } catch {}
       }
 
-      // 1. Highpass filter to eliminate sub-bass mic rumble
-      this.highpassFilter = this.audioCtx.createBiquadFilter();
-      this.highpassFilter.type = 'highpass';
+      // Reuse existing MediaElementAudioSourceNode for this element if already created
+      let sourceNode = this.sourceNodes.get(audioElement);
+      if (!sourceNode) {
+        sourceNode = this.audioCtx.createMediaElementSource(audioElement);
+        this.sourceNodes.set(audioElement, sourceNode);
+      }
 
-      // 2. Peaking filter centered around vocal intelligibility range (2.6 kHz)
-      this.vocalBoostFilter = this.audioCtx.createBiquadFilter();
-      this.vocalBoostFilter.type = 'peaking';
-      this.vocalBoostFilter.frequency.value = 2600;
-      this.vocalBoostFilter.Q.value = 1.25;
+      try {
+        sourceNode.disconnect();
+      } catch {}
+      sourceNode.connect(this.highpassFilter);
 
-      // 3. Broadcast dynamic range compressor / volume leveler
-      this.compressor = this.audioCtx.createDynamicsCompressor();
-      this.compressor.attack.value = 0.004;
-      this.compressor.release.value = 0.2;
-      this.compressor.knee.value = 24;
-
-      // 4. Makeup gain node
-      this.gainNode = this.audioCtx.createGain();
-
-      // 5. Real-time RMS AnalyserNode for Trim Silence detection
-      this.analyser = this.audioCtx.createAnalyser();
-      this.analyser.fftSize = 512;
-      this.analyser.smoothingTimeConstant = 0.35;
-      this.timeDomainBuffer = new Float32Array(new ArrayBuffer(this.analyser.fftSize * 4));
-
-      // Connect DSP chain: Source -> Highpass -> Vocal EQ -> Compressor -> Makeup Gain -> Analyser -> Speakers
-      this.sourceNode.connect(this.highpassFilter);
-      this.highpassFilter.connect(this.vocalBoostFilter);
-      this.vocalBoostFilter.connect(this.compressor);
-      this.compressor.connect(this.gainNode);
-      this.gainNode.connect(this.analyser);
-      this.analyser.connect(this.audioCtx.destination);
-
+      this.activeSourceNode = sourceNode;
+      this.attachedElement = audioElement;
       this.isInitialized = true;
       this.applyNodeParameters();
+      this.resume();
+      return true;
     } catch (err) {
       console.warn('Web Audio initialization bypassed:', err);
+      return false;
     }
+  }
+
+  public detachCurrentElement() {
+    try {
+      this.activeSourceNode?.disconnect();
+    } catch {}
+    this.activeSourceNode = null;
+    this.attachedElement = null;
+    this.isInitialized = false;
   }
 
   public resume() {
@@ -172,11 +259,27 @@ class AudioEffectsEngine {
     }
   }
 
+  /**
+   * Populate a pre-allocated Uint8Array with live FFT frequency magnitudes (0-255)
+   * for 60fps audio-reactive visualizations. Returns false if Web Audio is not attached.
+   */
+  public getFrequencySamples(out: Uint8Array<ArrayBuffer>): boolean {
+    if (!this.isInitialized || !this.analyser || !this.audioCtx || this.audioCtx.state !== 'running') {
+      return false;
+    }
+    try {
+      this.analyser.getByteFrequencyData(out);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private applyNodeParameters() {
-    if (!this.audioCtx || !this.isInitialized) return;
+    if (!this.audioCtx || !this.isInitialized || this.audioCtx.state === 'closed') return;
 
     try {
-      const now = this.audioCtx.currentTime;
+      const now = Math.max(0, this.audioCtx.currentTime);
       const vb = this.voiceBoostEnabled;
       const lvl = this.loudnessLevelingEnabled;
 
@@ -202,7 +305,7 @@ class AudioEffectsEngine {
         this.compressor?.ratio.setTargetAtTime(4.5, now, 0.05);
         this.gainNode?.gain.setTargetAtTime(1.22, now, 0.05);
       } else {
-        // Transparent flat response (bypassed)
+        // Transparent flat response (bypassed cleanly with zero playback interruption)
         this.highpassFilter?.frequency.setTargetAtTime(15, now, 0.05);
         this.vocalBoostFilter?.gain.setTargetAtTime(0, now, 0.05);
         this.compressor?.threshold.setTargetAtTime(-3, now, 0.05);

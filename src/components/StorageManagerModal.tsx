@@ -239,7 +239,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-white">Smart Auto-Download</p>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
-                      Keep latest X Button episodes ready offline
+                      Keep latest unplayed episodes ready offline
                     </p>
                   </div>
                   <button

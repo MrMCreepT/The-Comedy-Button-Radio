@@ -4,7 +4,6 @@ import { formatSeconds } from './format';
 const SYNC_EPOCH_SECONDS = 1704067200; // Jan 1, 2024 00:00:00 UTC
 const SCHEDULE_SEEDS: Record<ShowId, number> = {
   'comedy-button': 20111027, // Oct 27, 2011
-  'x-button': 20261019, // Oct 19, 2026
 };
 
 function parseDurationSeconds(durationStr: string): number {

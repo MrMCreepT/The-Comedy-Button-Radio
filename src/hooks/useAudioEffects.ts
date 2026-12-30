@@ -2,13 +2,13 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { Episode } from '../types';
 import { audioEffects } from '../utils/audioEffects';
 import { triggerHaptic } from '../utils/haptics';
-import { isNativeMobileApp } from '../services/rssClient';
 
 interface UseAudioEffectsOptions {
   audioRef: React.RefObject<HTMLAudioElement | null>;
   currentEpisodeRef: React.MutableRefObject<Episode | null>;
   playbackRateRef: React.MutableRefObject<number>;
   isPlaying: boolean;
+  onEnableDspStream: () => void;
 }
 
 export function useAudioEffects({
@@ -16,6 +16,7 @@ export function useAudioEffects({
   currentEpisodeRef,
   playbackRateRef,
   isPlaying,
+  onEnableDspStream,
 }: UseAudioEffectsOptions) {
   const [voiceBoostEnabled, setVoiceBoostEnabled] = useState<boolean>(() => {
     return audioEffects.getVoiceBoost();
@@ -39,79 +40,43 @@ export function useAudioEffects({
 
   const anyDspEnabled = voiceBoostEnabled || loudnessLevelingEnabled || trimSilenceEnabled;
 
-  // Ensure Web Audio proxy & graph are wired when transitioning into or out of DSP mode
+  // Ensure Web Audio DSP is attached safely without stopping playback or CORS-tainting the element
   const syncAudioSourceForDsp = useCallback(
-    (nextDspActive: boolean, prevDspActive: boolean) => {
+    (nextDspActive: boolean) => {
       const audio = audioRef.current;
       const ep = currentEpisodeRef.current;
 
-      if (!audio || !ep) return;
-      if (nextDspActive === prevDspActive) {
-        if (nextDspActive) {
-          audioEffects.init(audio);
-          audioEffects.resume();
-        }
+      if (!nextDspActive) {
+        // Keep the current stream playing uninterrupted through the transparent flat DSP bypass!
+        // When the next episode loads while DSP is off, AudioContext will use a fresh unbound <audio> element.
         return;
       }
 
-      const currentPos = audio.currentTime || 0;
-      const wasPlaying = !audio.paused;
+      // Synchronously unlock AudioContext inside the user tap/click gesture
+      audioEffects.unlockContext();
 
-      if (nextDspActive) {
-        if (isNativeMobileApp()) {
-          // Standalone mobile app has no server proxy; attach DSP if allowed, keep direct CDN URL
-          audioEffects.init(audio);
-          audioEffects.resume();
-          return;
-        }
-        // Web Audio DSP / AnalyserNode requires CORS headers in web browsers -> use backend proxy
-        const proxySrc = `/api/audio-proxy?url=${encodeURIComponent(ep.audioUrl)}`;
-        if (audio.src.includes('/api/audio-proxy')) {
-          audioEffects.init(audio);
-          audioEffects.resume();
-          return;
-        }
-        audio.crossOrigin = 'anonymous';
-        audio.src = proxySrc;
-        const onLoaded = () => {
-          if (audioRef.current) {
-            try {
-              audioRef.current.currentTime = currentPos;
-            } catch {}
-            audioEffects.init(audioRef.current);
-            audioEffects.resume();
-            if (wasPlaying) {
-              audioRef.current.play().catch(console.warn);
-            }
-          }
-        };
-        audio.addEventListener('loadedmetadata', onLoaded, { once: true });
-      } else {
-        // All DSP features turned off: restore ultra-fast direct CDN streaming
-        if (!isNativeMobileApp() && audio.src.includes('/api/audio-proxy')) {
-          audio.removeAttribute('crossOrigin');
-          audio.src = ep.audioUrl;
-          const onLoaded = () => {
-            if (audioRef.current) {
-              try {
-                audioRef.current.currentTime = currentPos;
-              } catch {}
-              if (wasPlaying) {
-                audioRef.current.play().catch(console.warn);
-              }
-            }
-          };
-          audio.addEventListener('loadedmetadata', onLoaded, { once: true });
-        }
+      if (!audio || !ep) return;
+
+      // If current audio source is already CORS-safe (offline blob:, same-origin, or already proxied),
+      // attach DSP live with 0ms interruption!
+      if (audioEffects.canProcessElement(audio)) {
+        audioEffects.init(audio);
+        audioEffects.resume();
+        return;
       }
+
+      // Otherwise ask AudioContext to seamlessly swap onto a fresh CORS-enabled proxied <audio> element
+      // while preserving playback state, current position, and the user-gesture play() chain.
+      onEnableDspStream();
     },
-    [audioRef, currentEpisodeRef]
+    [audioRef, currentEpisodeRef, onEnableDspStream]
   );
 
-  // Initialize DSP chain when playback starts while any DSP feature is already active
+  // Attach DSP when playback starts on a CORS-safe stream while any DSP feature is already active
   useEffect(() => {
-    if (isPlaying && anyDspEnabled && audioRef.current) {
-      audioEffects.init(audioRef.current);
+    const audio = audioRef.current;
+    if (isPlaying && anyDspEnabled && audio && audioEffects.canProcessElement(audio)) {
+      audioEffects.init(audio);
       audioEffects.resume();
     }
   }, [isPlaying, anyDspEnabled, audioRef]);
@@ -124,7 +89,9 @@ export function useAudioEffects({
         silentAccumMsRef.current = 0;
         setIsTrimmingSilence(false);
         if (audioRef.current) {
-          audioRef.current.playbackRate = playbackRateRef.current;
+          try {
+            audioRef.current.playbackRate = playbackRateRef.current;
+          } catch {}
         }
       }
     };
@@ -152,7 +119,7 @@ export function useAudioEffects({
         return;
       }
 
-      // If audio is completely silent (-100 dB) continuously for > 4s, it might be CORS zeroed; back off safely
+      // If audio is completely silent (-100 dB) continuously for > 4s, it might be paused/quiet; back off safely
       if (db <= -99) {
         silentAccumMsRef.current += POLL_MS;
         if (silentAccumMsRef.current > 4000) {
@@ -191,38 +158,46 @@ export function useAudioEffects({
 
   const toggleVoiceBoost = useCallback(() => {
     triggerHaptic(12);
-    const prevDsp = voiceBoostEnabled || loudnessLevelingEnabled || trimSilenceEnabled;
     const nextState = !voiceBoostEnabled;
     const nextDsp = nextState || loudnessLevelingEnabled || trimSilenceEnabled;
     setVoiceBoostEnabled(nextState);
     audioEffects.setVoiceBoost(nextState);
-    syncAudioSourceForDsp(nextDsp, prevDsp);
+    syncAudioSourceForDsp(nextDsp);
     return nextState;
   }, [voiceBoostEnabled, loudnessLevelingEnabled, trimSilenceEnabled, syncAudioSourceForDsp]);
 
   const toggleLoudnessLeveling = useCallback(() => {
     triggerHaptic(12);
-    const prevDsp = voiceBoostEnabled || loudnessLevelingEnabled || trimSilenceEnabled;
     const nextState = !loudnessLevelingEnabled;
     const nextDsp = voiceBoostEnabled || nextState || trimSilenceEnabled;
     setLoudnessLevelingEnabled(nextState);
     audioEffects.setLoudnessLeveling(nextState);
-    syncAudioSourceForDsp(nextDsp, prevDsp);
+    syncAudioSourceForDsp(nextDsp);
     return nextState;
   }, [voiceBoostEnabled, loudnessLevelingEnabled, trimSilenceEnabled, syncAudioSourceForDsp]);
 
   const toggleTrimSilence = useCallback(() => {
     triggerHaptic(12);
-    const prevDsp = voiceBoostEnabled || loudnessLevelingEnabled || trimSilenceEnabled;
     const nextState = !trimSilenceEnabled;
     const nextDsp = voiceBoostEnabled || loudnessLevelingEnabled || nextState;
     setTrimSilenceEnabled(nextState);
     try {
       localStorage.setItem('cb_trim_silence', String(nextState));
     } catch {}
-    syncAudioSourceForDsp(nextDsp, prevDsp);
+    syncAudioSourceForDsp(nextDsp);
     return nextState;
   }, [voiceBoostEnabled, loudnessLevelingEnabled, trimSilenceEnabled, syncAudioSourceForDsp]);
+
+  const disableAllDsp = useCallback(() => {
+    setVoiceBoostEnabled(false);
+    setLoudnessLevelingEnabled(false);
+    setTrimSilenceEnabled(false);
+    audioEffects.setVoiceBoost(false);
+    audioEffects.setLoudnessLeveling(false);
+    try {
+      localStorage.setItem('cb_trim_silence', 'false');
+    } catch {}
+  }, []);
 
   return {
     voiceBoostEnabled,
@@ -231,6 +206,7 @@ export function useAudioEffects({
     toggleLoudnessLeveling,
     trimSilenceEnabled,
     toggleTrimSilence,
+    disableAllDsp,
     isTrimmingSilence,
     anyDspEnabled,
   };

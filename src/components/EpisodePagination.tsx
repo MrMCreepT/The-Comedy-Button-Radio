@@ -7,14 +7,12 @@ import { SPRING_TAP } from './MotionPrimitives';
 interface EpisodePaginationProps {
   currentPage: number;
   totalPages: number;
-  isXButton?: boolean;
   onPageChange: (page: number) => void;
 }
 
 export const EpisodePagination: React.FC<EpisodePaginationProps> = React.memo(({
   currentPage,
   totalPages,
-  isXButton = false,
   onPageChange,
 }) => {
   if (totalPages <= 1) return null;
@@ -58,9 +56,7 @@ export const EpisodePagination: React.FC<EpisodePaginationProps> = React.memo(({
               aria-current={isActive ? 'page' : undefined}
               className={`w-9 h-9 rounded-xl transition-colors cursor-pointer flex items-center justify-center border ${
                 isActive
-                  ? isXButton
-                    ? 'bg-[#EC4899] text-white border-[#EC4899] font-bold'
-                    : 'bg-[#FACC15] text-black border-[#FACC15] font-bold'
+                  ? 'bg-[#FACC15] text-black border-[#FACC15] font-bold'
                   : 'bg-black text-zinc-400 hover:text-white hover:bg-white/10 border-[#1F1F22]'
               }`}
             >

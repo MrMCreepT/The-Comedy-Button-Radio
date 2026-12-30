@@ -5,12 +5,11 @@ interface StarburstBadgeProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg';
   variant?: 'solid' | 'hairline';
-  accent?: 'yellow' | 'pink' | 'white';
+  accent?: 'yellow' | 'white';
 }
 
 /**
- * 16-point Starburst Badge for Dark Neo-Brutalist / Y2K aesthetic.
- * Supports Arcade Yellow (Comedy Button), Hot Pink (The X Button), and Crisp White.
+ * 16-point Starburst Badge for Dark Neo-Brutalist aesthetic.
  */
 export const StarburstBadge: React.FC<StarburstBadgeProps> = ({
   text = 'LIVE',
@@ -27,7 +26,6 @@ export const StarburstBadge: React.FC<StarburstBadgeProps> = ({
 
   const accentConfig = {
     yellow: { fill: '#facc15', textClass: 'text-black' },
-    pink: { fill: '#ec4899', textClass: 'text-white' },
     white: { fill: '#ffffff', textClass: 'text-black' },
   }[accent];
 

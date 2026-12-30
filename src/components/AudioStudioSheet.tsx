@@ -1,6 +1,5 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ShowId } from '../types';
 import { useAudio } from '../context/AudioContext';
 import { triggerHaptic } from '../utils/haptics';
 import { useModalA11y } from '../hooks/useModalA11y';
@@ -32,7 +31,6 @@ const SLEEP_PRESETS: Array<{ label: string; value: number | null }> = [
 
 export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onClose }) => {
   const {
-    currentEpisode,
     playbackRate,
     setPlaybackRate,
     voiceBoostEnabled,
@@ -52,12 +50,6 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
     isOpen,
     onClose,
   });
-
-  const activeShowId: ShowId =
-    currentEpisode && (currentEpisode.showId === 'x-button' || currentEpisode.id.startsWith('xb-'))
-      ? 'x-button'
-      : 'comedy-button';
-  const isXButton = activeShowId === 'x-button';
 
   const formatTimerRemaining = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -127,11 +119,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                     <div className="flex items-center gap-3 min-w-0">
                       <Volume2
                         className={`w-4 h-4 shrink-0 ${
-                          loudnessLevelingEnabled
-                            ? isXButton
-                              ? 'text-[#EC4899]'
-                              : 'text-[#FACC15]'
-                            : 'text-neutral-400'
+                          loudnessLevelingEnabled ? 'text-[#FACC15]' : 'text-neutral-400'
                         }`}
                       />
                       <div className="min-w-0">
@@ -146,9 +134,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                     <span
                       className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
                         loudnessLevelingEnabled
-                          ? isXButton
-                            ? 'bg-[#EC4899] justify-end'
-                            : 'bg-[#FACC15] justify-end'
+                          ? 'bg-[#FACC15] justify-end'
                           : 'bg-[#18181B] justify-start'
                       }`}
                     >
@@ -165,11 +151,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                     <div className="flex items-center gap-3 min-w-0">
                       <Mic
                         className={`w-4 h-4 shrink-0 ${
-                          voiceBoostEnabled
-                            ? isXButton
-                              ? 'text-[#EC4899]'
-                              : 'text-[#FACC15]'
-                            : 'text-neutral-400'
+                          voiceBoostEnabled ? 'text-[#FACC15]' : 'text-neutral-400'
                         }`}
                       />
                       <div className="min-w-0">
@@ -184,9 +166,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                     <span
                       className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
                         voiceBoostEnabled
-                          ? isXButton
-                            ? 'bg-[#EC4899] justify-end'
-                            : 'bg-[#FACC15] justify-end'
+                          ? 'bg-[#FACC15] justify-end'
                           : 'bg-[#18181B] justify-start'
                       }`}
                     >
@@ -203,11 +183,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                     <div className="flex items-center gap-3 min-w-0">
                       <Scissors
                         className={`w-4 h-4 shrink-0 ${
-                          trimSilenceEnabled
-                            ? isXButton
-                              ? 'text-[#EC4899]'
-                              : 'text-[#FACC15]'
-                            : 'text-neutral-400'
+                          trimSilenceEnabled ? 'text-[#FACC15]' : 'text-neutral-400'
                         }`}
                       />
                       <div className="min-w-0">
@@ -227,9 +203,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                     <span
                       className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
                         trimSilenceEnabled
-                          ? isXButton
-                            ? 'bg-[#EC4899] justify-end'
-                            : 'bg-[#FACC15] justify-end'
+                          ? 'bg-[#FACC15] justify-end'
                           : 'bg-[#18181B] justify-start'
                       }`}
                     >
@@ -239,15 +213,15 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                 </div>
               </div>
 
-              {/* 2. Per-Show Speed Selector */}
+              {/* 2. Playback Speed Selector */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-0.5">
                   <p className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5">
                     <Gauge className="w-3.5 h-3.5" />
                     <span>Playback Speed</span>
                   </p>
-                  <span className="text-[11px] text-neutral-500">
-                    Saved for {isXButton ? 'The X Button' : 'Comedy Button'}
+                  <span className="text-[11px] text-neutral-500 tabular-nums">
+                    {playbackRate}x
                   </span>
                 </div>
                 <div className="grid grid-cols-7 gap-1.5">
@@ -261,13 +235,11 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                         transition={SPRING_TAP}
                         onClick={() => {
                           triggerHaptic(8);
-                          setPlaybackRate(speed, activeShowId);
+                          setPlaybackRate(speed);
                         }}
                         className={`min-h-[42px] rounded-xl text-xs font-bold tabular-nums transition-colors cursor-pointer will-change-transform ${
                           active
-                            ? isXButton
-                              ? 'bg-[#EC4899] text-white'
-                              : 'bg-[#FACC15] text-black'
+                            ? 'bg-[#FACC15] text-black'
                             : 'bg-black text-neutral-300 hover:bg-[#0A0A0A] border border-[#1F1F22]'
                         }`}
                       >
@@ -278,7 +250,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                 </div>
               </div>
 
-              {/* 3. Sleep Timer — Unified #FACC15 Active State, Muted #27272A for Off */}
+              {/* 3. Sleep Timer — Unified #FACC15 Active State, Muted Active for Off */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-0.5">
                   <p className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5">
@@ -286,7 +258,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                     <span>Sleep Timer</span>
                   </p>
                   {sleepTimerRemaining !== null && (
-                    <span className={`text-xs font-semibold tabular-nums ${isXButton ? 'text-[#EC4899]' : 'text-[#FACC15]'}`}>
+                    <span className="text-xs font-semibold tabular-nums text-[#FACC15]">
                       {formatTimerRemaining(sleepTimerRemaining)} remaining
                     </span>
                   )}
@@ -309,8 +281,6 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                           active
                             ? isOffPreset
                               ? 'bg-[#161618] text-white border border-white/10'
-                              : isXButton
-                              ? 'bg-[#EC4899] text-white'
                               : 'bg-[#FACC15] text-black'
                             : 'bg-black text-neutral-300 hover:bg-[#0A0A0A] border border-[#1F1F22]'
                         }`}

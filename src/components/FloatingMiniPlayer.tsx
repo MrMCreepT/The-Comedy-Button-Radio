@@ -40,9 +40,6 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
   } = useAudio();
 
   const shouldShow = visible && Boolean(currentEpisode);
-  const isXButton = Boolean(
-    currentEpisode && (currentEpisode.showId === 'x-button' || currentEpisode.id.startsWith('xb-'))
-  );
   const progressRatio =
     duration > 0 && isFinite(duration)
       ? Math.max(0, Math.min(1, currentTime / duration))
@@ -52,7 +49,6 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
     <AnimatePresence>
       {shouldShow && currentEpisode && (
         <motion.div
-          data-no-swipe="true"
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 14 }}
@@ -62,9 +58,7 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
           {/* Hairline GPU-accelerated progress bar (transform scaleX only, never width) */}
           <div className="h-[2px] w-full bg-[#18181B] overflow-hidden">
             <div
-              className={`h-full w-full origin-left transition-transform duration-200 will-change-transform ${
-                isXButton ? 'bg-[#EC4899]' : 'bg-[#FACC15]'
-              }`}
+              className="h-full w-full origin-left transition-transform duration-200 will-change-transform bg-[#FACC15]"
               style={{ transform: `scaleX(${progressRatio})` }}
             />
           </div>
@@ -98,12 +92,12 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
                 <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 truncate mt-0.5 tabular-nums">
                   <LiveEqualizer
                     isPlaying={isPlaying && !isBuffering}
-                    colorClass={isXButton ? 'bg-[#EC4899]' : 'bg-[#FACC15]'}
+                    colorClass="bg-[#FACC15]"
                     size="xs"
                     className="shrink-0"
                   />
-                  <span className={isXButton ? 'text-[#EC4899] font-semibold' : 'text-[#FACC15] font-semibold'}>
-                    {playMode === 'radio' ? 'Live' : isXButton ? 'The X Button' : 'Comedy Button'}
+                  <span className="text-[#FACC15] font-semibold">
+                    {playMode === 'radio' ? 'Live' : 'Comedy Button'}
                   </span>
                   <span>·</span>
                   <span className="truncate">
@@ -114,7 +108,7 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
               </div>
             </motion.button>
 
-            {/* Right controls: +30s, Queue, unified Yellow (or X Button Pink) Play/Pause */}
+            {/* Right controls: +30s, Queue, Play/Pause */}
             <div className="flex items-center gap-1 shrink-0">
               <motion.button
                 type="button"
@@ -148,11 +142,7 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
               >
                 <ListMusic className="w-4 h-4" />
                 {queue.length > 0 && (
-                  <span
-                    className={`absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold tabular-nums flex items-center justify-center ${
-                      isXButton ? 'bg-[#EC4899] text-white' : 'bg-[#FACC15] text-black'
-                    }`}
-                  >
+                  <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold tabular-nums flex items-center justify-center bg-[#FACC15] text-black">
                     {queue.length}
                   </span>
                 )}
@@ -166,11 +156,7 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
                   triggerHaptic(10);
                   togglePlay();
                 }}
-                className={`w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-colors cursor-pointer will-change-transform ${
-                  isXButton
-                    ? 'bg-[#EC4899] hover:bg-[#DB2777] text-white'
-                    : 'bg-[#FACC15] hover:bg-[#EAB308] text-black'
-                }`}
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-colors cursor-pointer will-change-transform bg-[#FACC15] hover:bg-[#EAB308] text-black"
                 title={isPlaying ? 'Pause' : 'Play'}
                 aria-label={isPlaying ? 'Pause playback' : 'Resume playback'}
               >

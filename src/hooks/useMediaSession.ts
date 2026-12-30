@@ -39,8 +39,7 @@ export function useMediaSession({
 
       try {
         const artworkUrl = getArtworkUrl(episode.imageUrl);
-        const isXButton = episode.showId === 'x-button' || episode.id?.startsWith('xb-');
-        const showLabel = isXButton ? 'The X Button' : 'The Comedy Button';
+        const showLabel = 'The Comedy Button';
         const baseAlbum = episode.isBonus
           ? 'Bonus Content'
           : episode.episodeNumber

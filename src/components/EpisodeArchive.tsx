@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Episode, PodcastMeta, ShowId } from '../types';
+import { Episode, PodcastMeta } from '../types';
 import { useAudio } from '../context/AudioContext';
 import {
   SHOW_NOTES_TOPICS,
@@ -19,7 +19,6 @@ import { triggerHaptic } from '../utils/haptics';
 import { SPRING_TAP } from './MotionPrimitives';
 
 interface EpisodeArchiveProps {
-  showId: ShowId;
   episodes: Episode[];
   meta: PodcastMeta | null;
   loading: boolean;
@@ -28,12 +27,10 @@ interface EpisodeArchiveProps {
 }
 
 export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
-  showId,
   episodes,
   loading,
   onOpenEpisode,
 }) => {
-  const isXButton = showId === 'x-button';
   const {
     currentEpisode,
     isPlaying,
@@ -93,16 +90,6 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'longest' | 'shortest'>('newest');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 20;
-
-  useEffect(() => {
-    setSearch('');
-    setSelectedTopic('all');
-    setSelectedGuest('all');
-    setFilterType('all');
-    setSelectedEra('all');
-    setCurrentPage(1);
-    setOpenMenuEpisodeId(null);
-  }, [showId]);
 
   // Close open row menu on Escape
   useEffect(() => {
@@ -225,7 +212,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     setOpenMenuEpisodeId(null);
   };
 
-  const totalCount = episodes.length || (isXButton ? 0 : 562);
+  const totalCount = episodes.length || 562;
 
   return (
     <div className="space-y-4 select-none relative pb-4">
@@ -246,9 +233,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
             whileTap={{ scale: 0.94 }}
             transition={SPRING_TAP}
             onClick={handleResetAllFilters}
-            className={`${
-              isXButton ? 'text-[#EC4899]' : 'text-[#FACC15]'
-            } text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer`}
+            className="text-[#FACC15] text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Reset</span>
@@ -291,26 +276,24 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
           data-no-swipe="true"
           className="flex items-center gap-2 overflow-x-auto no-scrollbar"
         >
-          {/* Era Filter (Comedy Button only) */}
-          {!isXButton && (
-            <div className="relative shrink-0">
-              <select
-                value={selectedEra}
-                onChange={(e) => {
-                  setSelectedEra(e.target.value);
-                  setCurrentPage(1);
-                }}
-                aria-label="Filter by era"
-                className="bg-black hover:bg-[#0A0A0A] text-white border border-[#1F1F22] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
-              >
-                <option value="all" className="bg-black text-white">All Eras</option>
-                <option value="anthony" className="bg-black text-white">Anthony Era (1–177)</option>
-                <option value="kristin" className="bg-black text-white">Kristin Era (178–499)</option>
-                <option value="finale" className="bg-black text-white">Final Era (500+)</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          )}
+          {/* Era Filter */}
+          <div className="relative shrink-0">
+            <select
+              value={selectedEra}
+              onChange={(e) => {
+                setSelectedEra(e.target.value);
+                setCurrentPage(1);
+              }}
+              aria-label="Filter by era"
+              className="bg-black hover:bg-[#0A0A0A] text-white border border-[#1F1F22] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
+            >
+              <option value="all" className="bg-black text-white">All Eras</option>
+              <option value="anthony" className="bg-black text-white">Anthony Era (1–177)</option>
+              <option value="kristin" className="bg-black text-white">Kristin Era (178–499)</option>
+              <option value="finale" className="bg-black text-white">Final Era (500+)</option>
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
 
           {/* Sort Filter */}
           <div className="relative shrink-0">
@@ -343,9 +326,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
               <option value="unplayed" className="bg-black text-white">Unplayed</option>
               <option value="favorites" className="bg-black text-white">Favourites</option>
               <option value="downloaded" className="bg-black text-white">Downloaded</option>
-              {!isXButton && (
-                <option value="specials" className="bg-black text-white">Specials</option>
-              )}
+              <option value="specials" className="bg-black text-white">Specials</option>
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -353,7 +334,6 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
 
         {/* 4. EMOJI-FREE TOPIC CHIPS */}
         <div
-          data-no-swipe="true"
           className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
         >
           <motion.button
@@ -367,9 +347,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
             }}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors cursor-pointer border ${
               selectedTopic === 'all'
-                ? isXButton
-                  ? 'bg-[#EC4899] text-white border-[#EC4899]'
-                  : 'bg-[#FACC15] text-black border-[#FACC15]'
+                ? 'bg-[#FACC15] text-black border-[#FACC15]'
                 : 'bg-black text-zinc-400 hover:text-white border-[#1F1F22]'
             }`}
           >
@@ -390,9 +368,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors cursor-pointer border ${
                   isSelected
-                    ? isXButton
-                      ? 'bg-[#EC4899] text-white border-[#EC4899]'
-                      : 'bg-[#FACC15] text-black border-[#FACC15]'
+                    ? 'bg-[#FACC15] text-black border-[#FACC15]'
                     : 'bg-black text-zinc-400 hover:text-white border-[#1F1F22]'
                 }`}
               >
@@ -480,9 +456,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
             whileTap={{ scale: 0.94 }}
             transition={SPRING_TAP}
             onClick={handleResetAllFilters}
-            className={`mt-4 px-4 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer ${
-              isXButton ? 'bg-[#EC4899] text-white' : 'bg-[#FACC15] text-black'
-            }`}
+            className="mt-4 px-4 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer bg-[#FACC15] text-black"
           >
             Reset Filters
           </motion.button>
@@ -494,7 +468,6 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
         <EpisodePagination
           currentPage={currentPage}
           totalPages={totalPages}
-          isXButton={isXButton}
           onPageChange={(page) => {
             setCurrentPage(page);
             setOpenMenuEpisodeId(null);

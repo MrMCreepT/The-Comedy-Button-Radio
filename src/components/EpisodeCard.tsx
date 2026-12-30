@@ -113,7 +113,6 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
   onToggleFavorite,
   onDownloadOffline,
 }) => {
-  const isXButtonEp = episode.showId === 'x-button' || episode.id.startsWith('xb-');
   const currentTopicObj = SHOW_NOTES_TOPICS.find((t) => t.id === selectedTopic);
   const queryForSnippet =
     search.trim() || (selectedTopic !== 'all' && currentTopicObj?.keywords[0]) || '';
@@ -237,11 +236,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
 
         <h3
           className={`text-sm sm:text-[15px] font-bold tracking-tight truncate leading-snug ${
-            isCurrent
-              ? isXButtonEp
-                ? 'text-[#EC4899]'
-                : 'text-[#FACC15]'
-              : 'text-white'
+            isCurrent ? 'text-[#FACC15]' : 'text-white'
           }`}
           title={cleanTitle}
         >
@@ -286,9 +281,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
           title={isEpBuffering ? 'Connecting...' : isEpPlaying ? 'Pause' : 'Play Episode'}
           className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer will-change-transform ${
             isCurrent
-              ? isXButtonEp
-                ? 'bg-[#EC4899] text-white'
-                : 'bg-[#FACC15] text-black'
+              ? 'bg-[#FACC15] text-black'
               : 'bg-white/10 hover:bg-white/15 text-white'
           }`}
         >

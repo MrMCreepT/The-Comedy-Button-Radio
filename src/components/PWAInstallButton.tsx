@@ -8,13 +8,11 @@ import { SPRING_TAP } from './MotionPrimitives';
 
 interface PWAInstallButtonProps {
   className?: string;
-  accentColor?: 'yellow' | 'pink';
   variant?: 'navbar' | 'pill' | 'banner';
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   className = '',
-  accentColor = 'yellow',
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showModal, setShowModal] = useState(false);
@@ -47,11 +45,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         title="Install App"
         aria-label="Install App"
       >
-        <Download
-          className={`w-3.5 h-3.5 shrink-0 ${
-            accentColor === 'pink' ? 'text-[#EC4899]' : 'text-[#FACC15]'
-          }`}
-        />
+        <Download className="w-3.5 h-3.5 shrink-0 text-[#FACC15]" />
         <span>Install</span>
       </motion.button>
 

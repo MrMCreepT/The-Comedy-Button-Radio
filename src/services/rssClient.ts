@@ -9,21 +9,13 @@ export interface ParsedShowFeed {
 }
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const FEED_STORAGE_PREFIX = 'cb_native_rss_cache_v1_';
+const FEED_STORAGE_KEY = 'cb_native_rss_cache_v1_comedy-button';
 
-const RSS_FEEDS: Record<ShowId, { primary: string; fallback: string; defaultArtwork: string }> = {
-  'comedy-button': {
-    primary: 'https://rss.libsyn.com/shows/34195/destinations/79079.xml',
-    fallback: 'https://comedybutton.libsyn.com/rss',
-    defaultArtwork:
-      'https://static.libsyn.com/p/assets/4/b/9/9/4b995a114aac0a5b/ComedyButton-2015-iTunes-icon-1400x1400.jpg',
-  },
-  'x-button': {
-    primary: 'https://anchor.fm/s/11889c538/podcast/rss',
-    fallback: 'https://anchor.fm/s/11889c538/podcast/rss',
-    defaultArtwork:
-      'https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/46966494/46966494-1792282561818-4d3cd9cad543d.jpg',
-  },
+const RSS_FEED = {
+  primary: 'https://rss.libsyn.com/shows/34195/destinations/79079.xml',
+  fallback: 'https://comedybutton.libsyn.com/rss',
+  defaultArtwork:
+    'https://static.libsyn.com/p/assets/4/b/9/9/4b995a114aac0a5b/ComedyButton-2015-iTunes-icon-1400x1400.jpg',
 };
 
 const KNOWN_GUEST_NAMES = [
@@ -47,8 +39,8 @@ const KNOWN_GUEST_NAMES = [
   'Nick Robinson',
 ];
 
-const memoryCache: Partial<Record<ShowId, ParsedShowFeed>> = {};
-const inflightRequests: Partial<Record<ShowId, Promise<ParsedShowFeed>>> = {};
+let memoryCache: ParsedShowFeed | null = null;
+let inflightRequest: Promise<ParsedShowFeed> | null = null;
 
 export function isNativeMobileApp(): boolean {
   try {
@@ -104,31 +96,27 @@ function getItunesImageHref(parent: Element): string {
   return '';
 }
 
-export function parseRssXml(xmlText: string, showId: ShowId): ParsedShowFeed {
-  const isXButton = showId === 'x-button';
+export function parseRssXml(xmlText: string, _showId: ShowId = 'comedy-button'): ParsedShowFeed {
   const parser = new DOMParser();
   const doc = parser.parseFromString(xmlText, 'text/xml');
 
   const parserError = doc.querySelector('parsererror');
   if (parserError) {
-    throw new Error(`Invalid RSS XML for ${showId}: ${parserError.textContent?.slice(0, 120) || 'parse error'}`);
+    throw new Error(`Invalid RSS XML: ${parserError.textContent?.slice(0, 120) || 'parse error'}`);
   }
 
   const channel = doc.querySelector('rss > channel') || doc.querySelector('channel');
   if (!channel) {
-    throw new Error(`Missing <channel> in RSS feed for ${showId}`);
+    throw new Error('Missing <channel> in RSS feed');
   }
 
-  const channelArtwork = getItunesImageHref(channel) || RSS_FEEDS[showId].defaultArtwork;
+  const channelArtwork = getItunesImageHref(channel) || RSS_FEED.defaultArtwork;
   const rawItems = Array.from(channel.children).filter((el) => el.tagName.toLowerCase() === 'item');
-  const idPrefix = isXButton ? 'xb' : 'ep';
 
   const episodes: Episode[] = rawItems.map((item, index) => {
     const title = getDirectChildText(item, ['title']);
 
-    // Extract episode number if present (supports "Episode 32", "X Button #005", "X Button #4")
     const epNumMatch =
-      title.match(/X\s*Button\s*#?0*(\d+)/i) ||
       title.match(/Episode\s*:?\s*(\d+)/i) ||
       title.match(/Episdoe\s*:?\s*(\d+)/i);
     const episodeNumber = epNumMatch ? parseInt(epNumMatch[1], 10) : undefined;
@@ -144,9 +132,9 @@ export function parseRssXml(xmlText: string, showId: ShowId): ParsedShowFeed {
       lowerTitle.includes('patreon') ||
       lowerTitle.includes('sneak preview') ||
       lowerTitle.includes('minisode') ||
-      (!isXButton && !episodeNumber);
+      !episodeNumber;
 
-    let category = isXButton ? 'Video Game Podcast' : 'Full Episode';
+    let category = 'Full Episode';
     if (isCommentary) category = 'Audio Commentary';
     else if (isSpecial) category = 'Special Event';
     else if (lowerTitle.includes('patreon') || lowerTitle.includes('preview')) category = 'Patreon Exclusive';
@@ -155,8 +143,8 @@ export function parseRssXml(xmlText: string, showId: ShowId): ParsedShowFeed {
     const enclosureEl = getDirectChildElement(item, ['enclosure']);
     const audioUrl = enclosureEl?.getAttribute('url')?.trim() || '';
 
-    const guid = getDirectChildText(item, ['guid']) || `${idPrefix}-${index}`;
-    const id = `${idPrefix}-${rawItems.length - index}`;
+    const guid = getDirectChildText(item, ['guid']) || `ep-${index}`;
+    const id = `ep-${rawItems.length - index}`;
 
     const duration = getDirectChildText(item, ['itunes:duration', 'duration']) || '01:00:00';
     const durationSeconds = parseDurationSeconds(duration);
@@ -168,39 +156,33 @@ export function parseRssXml(xmlText: string, showId: ShowId): ParsedShowFeed {
 
     const imageUrl = getItunesImageHref(item) || channelArtwork;
     const pubDate = getDirectChildText(item, ['pubDate', 'pubdate']);
-    const link =
-      getDirectChildText(item, ['link']) ||
-      (isXButton ? 'https://youtube.com/@xbuttonshow' : 'https://comedybutton.libsyn.com/');
+    const link = getDirectChildText(item, ['link']) || 'https://comedybutton.libsyn.com/';
 
     const fullText = `${title} ${description}`.toLowerCase();
     let hostEra: 'anthony' | 'transition' | 'kristin' | 'finale' | 'special' = 'transition';
-    if (!isXButton) {
-      const isAnthonyEra =
-        (episodeNumber !== undefined && episodeNumber >= 1 && episodeNumber <= 127) ||
-        fullText.includes('anthony gallegos') ||
-        fullText.includes('anthony returns') ||
-        fullText.includes('anthony is back');
-      const isKristinEra =
-        (episodeNumber !== undefined && episodeNumber >= 312 && episodeNumber <= 550) ||
-        fullText.includes('kristin') ||
-        fullText.includes('kirsten') ||
-        fullText.includes('van de yar');
+    const isAnthonyEra =
+      (episodeNumber !== undefined && episodeNumber >= 1 && episodeNumber <= 127) ||
+      fullText.includes('anthony gallegos') ||
+      fullText.includes('anthony returns') ||
+      fullText.includes('anthony is back');
+    const isKristinEra =
+      (episodeNumber !== undefined && episodeNumber >= 312 && episodeNumber <= 550) ||
+      fullText.includes('kristin') ||
+      fullText.includes('kirsten') ||
+      fullText.includes('van de yar');
 
-      if (isBonus || isSpecial) hostEra = 'special';
-      else if (episodeNumber !== undefined && episodeNumber >= 500 && episodeNumber <= 550) hostEra = 'finale';
-      else if (isKristinEra) hostEra = 'kristin';
-      else if (isAnthonyEra) hostEra = 'anthony';
-    }
+    if (isBonus || isSpecial) hostEra = 'special';
+    else if (episodeNumber !== undefined && episodeNumber >= 500 && episodeNumber <= 550) hostEra = 'finale';
+    else if (isKristinEra) hostEra = 'kristin';
+    else if (isAnthonyEra) hostEra = 'anthony';
 
     const detectedGuests: string[] = [];
     for (const g of KNOWN_GUEST_NAMES) {
-      if (isXButton && g === 'Seth Macy') continue;
       if (new RegExp(`\\b${g}\\b`, 'i').test(fullText)) {
         detectedGuests.push(g);
       }
     }
     if (
-      !isXButton &&
       episodeNumber &&
       episodeNumber > 130 &&
       (fullText.includes('anthony gallegos') || fullText.includes('anthony returns'))
@@ -213,7 +195,7 @@ export function parseRssXml(xmlText: string, showId: ShowId): ParsedShowFeed {
     return {
       id,
       guid,
-      showId,
+      showId: 'comedy-button',
       title,
       episodeNumber,
       pubDate,
@@ -235,40 +217,26 @@ export function parseRssXml(xmlText: string, showId: ShowId): ParsedShowFeed {
   const lastBuildDate =
     getDirectChildText(channel, ['lastBuildDate', 'lastbuilddate']) || new Date().toISOString();
 
-  const meta: PodcastMeta = isXButton
-    ? {
-        showId: 'x-button',
-        title: 'The X Button',
-        description:
-          'A weekly show from Brian Altano, Max Scoville & Seth Macy about video games of all shapes and sizes on anything with an X Button: console, handheld, PC and BEYOND!',
-        link: 'https://podcastaddict.com/podcast/the-x-button-video-game-podcast/7320217',
-        youtubeUrl: 'https://youtube.com/@xbuttonshow',
-        imageUrl: channelArtwork,
-        author: 'Brian Altano, Max Scoville & Seth Macy',
-        totalEpisodes: episodes.length,
-        lastBuildDate,
-        hosts: ['Brian Altano', 'Max Scoville', 'Seth Macy'],
-      }
-    : {
-        showId: 'comedy-button',
-        title: 'The Comedy Button',
-        description:
-          "Prepare for some of the most insane rambling about everything from life, to sex, to what passes for 21st-century Internet culture. Your aural canals are ours, and we're filling them with nonsense -- courtesy of hosts Brian Altano, Scott Bromley, Ryan Scott, Max Scoville, and Kristin Van De Yar.",
-        link: 'https://comedybutton.libsyn.com/',
-        imageUrl: channelArtwork,
-        author:
-          'Brian Altano, Scott Bromley, Anthony Gallegos, Ryan Scott, Max Scoville, Kristin Van De Yar',
-        totalEpisodes: episodes.length,
-        lastBuildDate,
-        hosts: [
-          'Brian Altano',
-          'Scott Bromley',
-          'Anthony Gallegos',
-          'Ryan Scott',
-          'Max Scoville',
-          'Kristin Van De Yar',
-        ],
-      };
+  const meta: PodcastMeta = {
+    showId: 'comedy-button',
+    title: 'The Comedy Button',
+    description:
+      "Prepare for some of the most insane rambling about everything from life, to sex, to what passes for 21st-century Internet culture. Your aural canals are ours, and we're filling them with nonsense -- courtesy of hosts Brian Altano, Scott Bromley, Ryan Scott, Max Scoville, and Kristin Van De Yar.",
+    link: 'https://comedybutton.libsyn.com/',
+    imageUrl: channelArtwork,
+    author:
+      'Brian Altano, Scott Bromley, Anthony Gallegos, Ryan Scott, Max Scoville, Kristin Van De Yar',
+    totalEpisodes: episodes.length,
+    lastBuildDate,
+    hosts: [
+      'Brian Altano',
+      'Scott Bromley',
+      'Anthony Gallegos',
+      'Ryan Scott',
+      'Max Scoville',
+      'Kristin Van De Yar',
+    ],
+  };
 
   return {
     timestamp: Date.now(),
@@ -304,9 +272,9 @@ async function fetchXmlText(url: string): Promise<string> {
   return res.text();
 }
 
-export function getCachedFeedFromStorage(showId: ShowId): ParsedShowFeed | null {
+export function getCachedFeedFromStorage(_showId: ShowId = 'comedy-button'): ParsedShowFeed | null {
   try {
-    const raw = localStorage.getItem(`${FEED_STORAGE_PREFIX}${showId}`);
+    const raw = localStorage.getItem(FEED_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ParsedShowFeed;
     if (parsed?.meta && Array.isArray(parsed.episodes) && parsed.episodes.length > 0) {
@@ -318,10 +286,9 @@ export function getCachedFeedFromStorage(showId: ShowId): ParsedShowFeed | null 
   return null;
 }
 
-function saveFeedToStorage(showId: ShowId, feed: ParsedShowFeed): void {
+function saveFeedToStorage(feed: ParsedShowFeed): void {
   try {
-    // Strip heavy HTML descriptions for localStorage cache only if needed on tight WebView quotas
-    localStorage.setItem(`${FEED_STORAGE_PREFIX}${showId}`, JSON.stringify(feed));
+    localStorage.setItem(FEED_STORAGE_KEY, JSON.stringify(feed));
   } catch {
     try {
       const compactFeed: ParsedShowFeed = {
@@ -332,7 +299,7 @@ function saveFeedToStorage(showId: ShowId, feed: ParsedShowFeed): void {
         })),
         bonus: [],
       };
-      localStorage.setItem(`${FEED_STORAGE_PREFIX}${showId}`, JSON.stringify(compactFeed));
+      localStorage.setItem(FEED_STORAGE_KEY, JSON.stringify(compactFeed));
     } catch {
       // If device storage quota is tight, rely on memory cache + bundled static JSON fallback
     }
@@ -340,44 +307,38 @@ function saveFeedToStorage(showId: ShowId, feed: ParsedShowFeed): void {
 }
 
 export async function fetchShowFeedDirect(
-  showId: ShowId = 'comedy-button',
+  _showId: ShowId = 'comedy-button',
   forceRefresh = false
 ): Promise<ParsedShowFeed> {
   const now = Date.now();
-  const cached = memoryCache[showId];
-  if (!forceRefresh && cached && now - cached.timestamp < CACHE_TTL_MS) {
-    return cached;
+  if (!forceRefresh && memoryCache && now - memoryCache.timestamp < CACHE_TTL_MS) {
+    return memoryCache;
   }
 
-  if (!forceRefresh && inflightRequests[showId]) {
-    return inflightRequests[showId]!;
+  if (!forceRefresh && inflightRequest) {
+    return inflightRequest;
   }
 
   const promise = (async () => {
-    const urls = RSS_FEEDS[showId];
     let xmlText = '';
 
     try {
-      xmlText = await fetchXmlText(urls.primary);
+      xmlText = await fetchXmlText(RSS_FEED.primary);
     } catch (primaryErr) {
-      if (urls.fallback !== urls.primary) {
-        console.warn(`[RSS] Primary feed failed for ${showId}, trying fallback:`, primaryErr);
-        xmlText = await fetchXmlText(urls.fallback);
-      } else {
-        throw primaryErr;
-      }
+      console.warn('[RSS] Primary feed failed, trying fallback:', primaryErr);
+      xmlText = await fetchXmlText(RSS_FEED.fallback);
     }
 
-    const parsed = parseRssXml(xmlText, showId);
-    memoryCache[showId] = parsed;
-    saveFeedToStorage(showId, parsed);
+    const parsed = parseRssXml(xmlText);
+    memoryCache = parsed;
+    saveFeedToStorage(parsed);
     return parsed;
   })();
 
-  inflightRequests[showId] = promise;
+  inflightRequest = promise;
   try {
     return await promise;
   } finally {
-    delete inflightRequests[showId];
+    inflightRequest = null;
   }
 }
