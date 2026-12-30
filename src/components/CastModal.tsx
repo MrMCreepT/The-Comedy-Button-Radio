@@ -59,7 +59,7 @@ export const CastModal: React.FC = () => {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/75 backdrop-blur-sm"
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/85 backdrop-blur-sm"
           onClick={closeCastModal}
         >
           <motion.div
@@ -71,7 +71,7 @@ export const CastModal: React.FC = () => {
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={SPRING_SHEET}
-            className="w-full max-w-xl bg-[#0B0B0C] border-t sm:border-x border-[#242426] rounded-t-2xl text-white flex flex-col max-h-[88vh] overflow-hidden will-change-transform"
+            className="w-full max-w-xl bg-black border-t sm:border-x border-[#1F1F22] rounded-t-2xl text-white flex flex-col max-h-[88vh] overflow-hidden will-change-transform"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Subtle Drag Handle */}
@@ -80,7 +80,7 @@ export const CastModal: React.FC = () => {
             </div>
 
             {/* Clean Minimal Header */}
-            <div className="px-5 pt-2 pb-3.5 border-b border-[#242426] flex items-center justify-between gap-3 shrink-0">
+            <div className="px-5 pt-2 pb-3.5 border-b border-[#1F1F22] flex items-center justify-between gap-3 shrink-0">
               <h3 id="cast-modal-title" className="text-base font-bold tracking-tight text-white">
                 Audio Output
               </h3>
@@ -89,7 +89,7 @@ export const CastModal: React.FC = () => {
                 whileTap={{ scale: 0.94 }}
                 transition={SPRING_TAP}
                 onClick={closeCastModal}
-                className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] hover:bg-white/10 text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full bg-black border border-[#1F1F22] hover:bg-white/10 text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                 aria-label="Close audio output sheet"
               >
                 <X className="w-4 h-4" />
@@ -102,7 +102,7 @@ export const CastModal: React.FC = () => {
               <div
                 role="tablist"
                 aria-label="Audio Output Tabs"
-                className="relative grid grid-cols-2 p-1 rounded-xl bg-[#141416] border border-[#242426]"
+                className="relative grid grid-cols-2 p-1 rounded-xl bg-black border border-[#1F1F22]"
               >
                 <button
                   type="button"
@@ -159,7 +159,7 @@ export const CastModal: React.FC = () => {
                 <div className="space-y-4">
                   {/* Active Connection Banner (only when actively casting) */}
                   {isCasting && (
-                    <div className="p-3.5 rounded-xl bg-[#141416] border border-[#FACC15]/40 flex items-center justify-between gap-3">
+                    <div className="p-3.5 rounded-xl bg-black border border-[#FACC15]/40 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-[#FACC15] shrink-0" />
@@ -179,7 +179,7 @@ export const CastModal: React.FC = () => {
                           triggerHaptic(10);
                           endCast();
                         }}
-                        className="min-h-[38px] px-3.5 rounded-lg bg-[#202024] hover:bg-[#2A2A30] border border-[#242426] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                        className="min-h-[38px] px-3.5 rounded-lg bg-black hover:bg-[#111113] border border-[#1F1F22] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                       >
                         <PowerOff className="w-3.5 h-3.5 text-neutral-300" />
                         <span>Disconnect</span>
@@ -193,7 +193,7 @@ export const CastModal: React.FC = () => {
                       Select Output Device
                     </p>
 
-                    <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+                    <div className="rounded-xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22] overflow-hidden">
                       {/* Google Cast / Chromecast */}
                       <motion.button
                         type="button"
@@ -203,7 +203,7 @@ export const CastModal: React.FC = () => {
                           triggerHaptic(8);
                           triggerGoogleCast();
                         }}
-                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors text-left cursor-pointer"
+                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#0A0A0A] active:bg-[#111113] transition-colors text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <Cast
@@ -242,7 +242,7 @@ export const CastModal: React.FC = () => {
                           triggerHaptic(8);
                           triggerAirPlay();
                         }}
-                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors text-left cursor-pointer"
+                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#0A0A0A] active:bg-[#111113] transition-colors text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <Airplay
@@ -281,7 +281,7 @@ export const CastModal: React.FC = () => {
                           triggerHaptic(8);
                           triggerRemotePlayback();
                         }}
-                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors text-left cursor-pointer"
+                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#0A0A0A] active:bg-[#111113] transition-colors text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <Speaker
@@ -331,7 +331,7 @@ export const CastModal: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-[#242426] bg-[#141416] flex flex-col justify-between p-4">
+                    <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-[#1F1F22] bg-black flex flex-col justify-between p-4">
                       {artwork && (
                         <div
                           className="absolute inset-0 bg-cover bg-center filter blur-xl scale-125 opacity-30"
@@ -405,14 +405,14 @@ export const CastModal: React.FC = () => {
                       On-Screen Information
                     </p>
 
-                    <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+                    <div className="rounded-xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22] overflow-hidden">
                       <button
                         type="button"
                         onClick={() => {
                           triggerHaptic(8);
                           setDisplayOptions({ showHosts: !displayOptions.showHosts });
                         }}
-                        className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] transition-colors text-left cursor-pointer"
+                        className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#0A0A0A] transition-colors text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <Users className="w-4 h-4 text-neutral-400 shrink-0" />
@@ -425,7 +425,7 @@ export const CastModal: React.FC = () => {
                         </div>
                         <span
                           className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-                            displayOptions.showHosts ? 'bg-[#FACC15] justify-end' : 'bg-neutral-700 justify-start'
+                            displayOptions.showHosts ? 'bg-[#FACC15] justify-end' : 'bg-[#18181B] justify-start'
                           }`}
                         >
                           <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -438,7 +438,7 @@ export const CastModal: React.FC = () => {
                           triggerHaptic(8);
                           setDisplayOptions({ showEpisodeNumber: !displayOptions.showEpisodeNumber });
                         }}
-                        className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#1A1A1E] transition-colors text-left cursor-pointer"
+                        className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#0A0A0A] transition-colors text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <Hash className="w-4 h-4 text-neutral-400 shrink-0" />
@@ -451,7 +451,7 @@ export const CastModal: React.FC = () => {
                         </div>
                         <span
                           className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-                            displayOptions.showEpisodeNumber ? 'bg-[#FACC15] justify-end' : 'bg-neutral-700 justify-start'
+                            displayOptions.showEpisodeNumber ? 'bg-[#FACC15] justify-end' : 'bg-[#18181B] justify-start'
                           }`}
                         >
                           <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -477,7 +477,7 @@ export const CastModal: React.FC = () => {
                               className={`min-h-[36px] px-2 rounded-lg text-xs font-semibold capitalize transition-colors cursor-pointer ${
                                 displayOptions.backdropTheme === theme
                                   ? 'bg-[#FACC15] text-black'
-                                  : 'bg-[#0B0B0C] text-neutral-400 hover:text-white border border-[#242426]'
+                                  : 'bg-black text-neutral-400 hover:text-white border border-[#1F1F22]'
                               }`}
                             >
                               {theme}

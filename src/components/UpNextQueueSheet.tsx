@@ -121,7 +121,7 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/85 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
@@ -134,7 +134,7 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
             exit={{ y: '100%' }}
             transition={SPRING_SHEET}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl bg-[#0B0B0C] border-t border-x border-[#242426] rounded-t-2xl flex flex-col max-h-[86vh] overflow-hidden text-white"
+            className="w-full max-w-xl bg-black border-t border-x border-[#1F1F22] rounded-t-2xl flex flex-col max-h-[86vh] overflow-hidden text-white"
           >
             {/* Grab Handle */}
             <div className="pt-2.5 pb-1 flex justify-center shrink-0">
@@ -142,8 +142,8 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
             </div>
 
             {/* Header & Segmented Tabs */}
-            <div className="px-5 pt-2 pb-3.5 border-b border-[#242426] flex items-center justify-between gap-3 shrink-0">
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#141416] border border-[#242426] flex-1 max-w-xs">
+            <div className="px-5 pt-2 pb-3.5 border-b border-[#1F1F22] flex items-center justify-between gap-3 shrink-0">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black border border-[#1F1F22] flex-1 max-w-xs">
                 <button
                   type="button"
                   onClick={() => {
@@ -191,7 +191,7 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                 whileTap={{ scale: 0.94 }}
                 transition={SPRING_TAP}
                 onClick={onClose}
-                className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full bg-black border border-[#1F1F22] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
                 aria-label="Close drawer"
               >
                 <X className="w-4 h-4" />
@@ -208,12 +208,12 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                       <p className="text-xs font-semibold text-zinc-400">
                         Now Playing
                       </p>
-                      <div className="flex items-center gap-3 p-3 rounded-xl bg-[#141416] border border-[#242426]">
+                      <div className="flex items-center gap-3 p-3 rounded-xl bg-black border border-[#1F1F22]">
                         <img
                           src={getArtworkUrl(currentEpisode.imageUrl)}
                           alt={currentEpisode.title}
                           onError={handleImageError}
-                          className="w-11 h-11 rounded-lg object-cover shrink-0 border border-[#242426]"
+                          className="w-11 h-11 rounded-lg object-cover shrink-0 border border-[#1F1F22]"
                           referrerPolicy="no-referrer"
                         />
                         <div className="min-w-0 flex-1">
@@ -249,7 +249,7 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                   </div>
 
                   {queue.length === 0 ? (
-                    <div className="py-10 px-6 rounded-2xl bg-[#141416] border border-[#242426] text-center space-y-2">
+                    <div className="py-10 px-6 rounded-2xl bg-black border border-[#1F1F22] text-center space-y-2">
                       <ListMusic className="w-7 h-7 text-zinc-500 mx-auto" />
                       <p className="text-sm font-bold text-white">
                         Your Queue Is Empty
@@ -265,14 +265,14 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                         return (
                           <div
                             key={ep.id}
-                            className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-[#141416] border border-[#242426] hover:border-white/15 transition-colors"
+                            className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-black border border-[#1F1F22] hover:border-white/15 transition-colors"
                           >
                             <button
                               type="button"
                               onClick={() => handlePlayQueuedNow(ep)}
                               className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
                             >
-                              <div className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-[#242426]">
+                              <div className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-[#1F1F22]">
                                 <img
                                   src={getArtworkUrl(ep.imageUrl)}
                                   alt={ep.title}
@@ -343,7 +343,7 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                   </p>
 
                   {savedMoments.length === 0 ? (
-                    <div className="py-10 px-6 rounded-2xl bg-[#141416] border border-[#242426] text-center space-y-2">
+                    <div className="py-10 px-6 rounded-2xl bg-black border border-[#1F1F22] text-center space-y-2">
                       <Bookmark className="w-7 h-7 text-zinc-500 mx-auto" />
                       <p className="text-sm font-bold text-white">
                         No Saved Moments Yet
@@ -360,14 +360,14 @@ export const UpNextQueueSheet: React.FC<UpNextQueueSheetProps> = ({
                         return (
                           <div
                             key={moment.id}
-                            className="p-3 rounded-2xl bg-[#141416] border border-[#242426] hover:border-white/15 transition-colors flex items-center gap-3"
+                            className="p-3 rounded-2xl bg-black border border-[#1F1F22] hover:border-white/15 transition-colors flex items-center gap-3"
                           >
                             <button
                               type="button"
                               onClick={() => handlePlayMoment(moment)}
                               className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
                             >
-                              <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-[#242426]">
+                              <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-[#1F1F22]">
                                 <img
                                   src={getArtworkUrl(moment.imageUrl)}
                                   alt={moment.episodeTitle}

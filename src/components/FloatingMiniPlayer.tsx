@@ -57,10 +57,10 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 14 }}
           transition={{ duration: 0.2, ease: EASE_SNAPPY }}
-          className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 bg-[#141416] border-t border-[#242426] select-none will-change-transform"
+          className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 bg-black border-t border-[#1F1F22] select-none will-change-transform"
         >
           {/* Hairline GPU-accelerated progress bar (transform scaleX only, never width) */}
-          <div className="h-[2px] w-full bg-[#242426] overflow-hidden">
+          <div className="h-[2px] w-full bg-[#18181B] overflow-hidden">
             <div
               className={`h-full w-full origin-left transition-transform duration-200 will-change-transform ${
                 isXButton ? 'bg-[#EC4899]' : 'bg-[#FACC15]'
@@ -82,7 +82,7 @@ export const FloatingMiniPlayer: React.FC<FloatingMiniPlayerProps> = ({
               className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group rounded-lg py-1"
               aria-label={`Open player for ${currentEpisode.title}`}
             >
-              <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#242426] shrink-0 bg-[#0B0B0C]">
+              <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#1F1F22] shrink-0 bg-black">
                 <img
                   src={getArtworkUrl(currentEpisode.imageUrl)}
                   alt={currentEpisode.title}

@@ -232,7 +232,7 @@ function AppContent() {
 
   return (
     <div
-      className="min-h-screen bg-[#0B0B0C] text-white flex flex-col selection:bg-[#FACC15] selection:text-black font-sans antialiased relative overflow-x-hidden w-full"
+      className="min-h-screen bg-black text-white flex flex-col selection:bg-[#FACC15] selection:text-black font-sans antialiased relative overflow-x-hidden w-full"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -263,7 +263,7 @@ function AppContent() {
             className="will-change-transform"
           >
             {error ? (
-              <div className="my-12 p-6 max-w-md mx-auto rounded-2xl bg-[#141416] border border-[#242426] text-center space-y-4">
+              <div className="my-12 p-6 max-w-md mx-auto rounded-2xl bg-black border border-[#1F1F22] text-center space-y-4">
                 <div className="w-12 h-12 rounded-full bg-[#FACC15]/15 text-[#FACC15] flex items-center justify-center mx-auto">
                   <AlertCircle className="w-6 h-6" />
                 </div>

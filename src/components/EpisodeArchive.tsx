@@ -258,7 +258,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
 
       {/* 2. SEARCH BAR DIRECTLY BENEATH HEADER */}
       <div className="space-y-3">
-        <div className="relative flex items-center bg-[#141416] border border-[#242426] rounded-xl px-3.5 py-2.5 focus-within:border-white/25 transition-colors">
+        <div className="relative flex items-center bg-black border border-[#1F1F22] rounded-xl px-3.5 py-2.5 focus-within:border-white/25 transition-colors">
           <Search className="w-4 h-4 text-zinc-500 shrink-0 mr-2.5" />
           <input
             type="text"
@@ -301,12 +301,12 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
                   setCurrentPage(1);
                 }}
                 aria-label="Filter by era"
-                className="bg-[#141416] hover:bg-[#19191C] text-white border border-[#242426] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
+                className="bg-black hover:bg-[#0A0A0A] text-white border border-[#1F1F22] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
               >
-                <option value="all" className="bg-[#141416] text-white">All Eras</option>
-                <option value="anthony" className="bg-[#141416] text-white">Anthony Era (1–177)</option>
-                <option value="kristin" className="bg-[#141416] text-white">Kristin Era (178–499)</option>
-                <option value="finale" className="bg-[#141416] text-white">Final Era (500+)</option>
+                <option value="all" className="bg-black text-white">All Eras</option>
+                <option value="anthony" className="bg-black text-white">Anthony Era (1–177)</option>
+                <option value="kristin" className="bg-black text-white">Kristin Era (178–499)</option>
+                <option value="finale" className="bg-black text-white">Final Era (500+)</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -318,12 +318,12 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
               aria-label="Sort episodes"
-              className="bg-[#141416] hover:bg-[#19191C] text-white border border-[#242426] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
+              className="bg-black hover:bg-[#0A0A0A] text-white border border-[#1F1F22] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
             >
-              <option value="newest" className="bg-[#141416] text-white">Newest First</option>
-              <option value="oldest" className="bg-[#141416] text-white">Oldest First</option>
-              <option value="longest" className="bg-[#141416] text-white">Longest First</option>
-              <option value="shortest" className="bg-[#141416] text-white">Shortest First</option>
+              <option value="newest" className="bg-black text-white">Newest First</option>
+              <option value="oldest" className="bg-black text-white">Oldest First</option>
+              <option value="longest" className="bg-black text-white">Longest First</option>
+              <option value="shortest" className="bg-black text-white">Shortest First</option>
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -337,14 +337,14 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
                 setCurrentPage(1);
               }}
               aria-label="Filter by status"
-              className="bg-[#141416] hover:bg-[#19191C] text-white border border-[#242426] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
+              className="bg-black hover:bg-[#0A0A0A] text-white border border-[#1F1F22] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
             >
-              <option value="all" className="bg-[#141416] text-white">Filter: All</option>
-              <option value="unplayed" className="bg-[#141416] text-white">Unplayed</option>
-              <option value="favorites" className="bg-[#141416] text-white">Favourites</option>
-              <option value="downloaded" className="bg-[#141416] text-white">Downloaded</option>
+              <option value="all" className="bg-black text-white">Filter: All</option>
+              <option value="unplayed" className="bg-black text-white">Unplayed</option>
+              <option value="favorites" className="bg-black text-white">Favourites</option>
+              <option value="downloaded" className="bg-black text-white">Downloaded</option>
               {!isXButton && (
-                <option value="specials" className="bg-[#141416] text-white">Specials</option>
+                <option value="specials" className="bg-black text-white">Specials</option>
               )}
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -370,7 +370,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
                 ? isXButton
                   ? 'bg-[#EC4899] text-white border-[#EC4899]'
                   : 'bg-[#FACC15] text-black border-[#FACC15]'
-                : 'bg-[#141416] text-zinc-400 hover:text-white border-[#242426]'
+                : 'bg-black text-zinc-400 hover:text-white border-[#1F1F22]'
             }`}
           >
             All Topics
@@ -393,7 +393,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
                     ? isXButton
                       ? 'bg-[#EC4899] text-white border-[#EC4899]'
                       : 'bg-[#FACC15] text-black border-[#FACC15]'
-                    : 'bg-[#141416] text-zinc-400 hover:text-white border-[#242426]'
+                    : 'bg-black text-zinc-400 hover:text-white border-[#1F1F22]'
                 }`}
               >
                 {top.shortLabel}
@@ -404,18 +404,18 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
       </div>
 
       {downloadError && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#242426] text-xs text-zinc-300">
+        <div className="px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F22] text-xs text-zinc-300">
           {downloadError}
         </div>
       )}
 
       {/* 5. FLAT HAIRLINE-DIVIDED EPISODE LIST */}
       {loading ? (
-        <div className="rounded-2xl bg-[#141416] border border-[#242426] p-12 text-center text-zinc-400 text-sm">
+        <div className="rounded-2xl bg-black border border-[#1F1F22] p-12 text-center text-zinc-400 text-sm">
           Loading episodes...
         </div>
       ) : paginatedEpisodes.length > 0 ? (
-        <div className="rounded-2xl bg-[#141416] border border-[#242426] divide-y divide-[#242426]">
+        <div className="rounded-2xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22]">
           {paginatedEpisodes.map((episode, idx) => {
             const isCurrent = currentEpisode?.id === episode.id;
             const isEpPlaying = isCurrent && isPlaying;
@@ -470,7 +470,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
           })}
         </div>
       ) : (
-        <div className="bg-[#141416] border border-[#242426] rounded-2xl p-8 text-center text-zinc-400">
+        <div className="bg-black border border-[#1F1F22] rounded-2xl p-8 text-center text-zinc-400">
           <p className="text-sm font-semibold text-white mb-1">No matching episodes</p>
           <p className="text-xs text-zinc-400">
             Try another search term or reset your filters.

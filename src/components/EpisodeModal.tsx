@@ -139,7 +139,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/85 backdrop-blur-sm"
       onClick={onClose}
     >
       <motion.div
@@ -151,7 +151,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={SPRING_SHEET}
-        className="w-full max-w-xl bg-[#0B0B0C] border-t border-x border-[#242426] rounded-t-2xl overflow-hidden text-white flex flex-col max-h-[90vh]"
+        className="w-full max-w-xl bg-black border-t border-x border-[#1F1F22] rounded-t-2xl overflow-hidden text-white flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Grab Handle */}
@@ -160,12 +160,12 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
         </div>
 
         {/* Header */}
-        <div className="px-5 pt-2 pb-4 border-b border-[#242426] flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 pt-2 pb-4 border-b border-[#1F1F22] flex items-start justify-between gap-3 shrink-0">
           <div className="flex gap-3.5 items-start min-w-0">
             <img
               src={getArtworkUrl(episode.imageUrl)}
               alt={cleanTitle}
-              className="w-16 h-16 rounded-xl border border-[#242426] object-cover shrink-0 bg-[#141416]"
+              className="w-16 h-16 rounded-xl border border-[#1F1F22] object-cover shrink-0 bg-black"
               onError={handleImageError}
               referrerPolicy="no-referrer"
             />
@@ -199,7 +199,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
             whileTap={{ scale: 0.94 }}
             transition={SPRING_TAP}
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] text-zinc-400 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-9 h-9 rounded-full bg-black border border-[#1F1F22] text-zinc-400 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
             aria-label="Close episode details"
           >
             <X className="w-4 h-4" />
@@ -207,12 +207,12 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
         </div>
 
         {/* Action Row */}
-        <div className="px-5 py-3.5 border-b border-[#242426] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-5 py-3.5 border-b border-[#1F1F22] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
             <motion.div
               whileTap={{ scale: 0.96 }}
               transition={SPRING_TAP}
-              className="flex items-center gap-2.5 p-1 pr-3.5 rounded-full bg-[#141416] border border-[#242426] hover:border-white/15 transition-colors cursor-pointer select-none"
+              className="flex items-center gap-2.5 p-1 pr-3.5 rounded-full bg-black border border-[#1F1F22] hover:border-white/15 transition-colors cursor-pointer select-none"
               onClick={() => {
                 if (isCurrentEpisode) {
                   togglePlay();
@@ -247,7 +247,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
               whileTap={{ scale: 0.94 }}
               transition={SPRING_TAP}
               onClick={() => playNextInQueue(episode)}
-              className="min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border bg-[#141416] hover:bg-white/5 text-zinc-200 border-[#242426]"
+              className="min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border bg-black hover:bg-white/5 text-zinc-200 border-[#1F1F22]"
             >
               <ListStart className="w-3.5 h-3.5 text-[#FACC15]" />
               <span>Play Next</span>
@@ -261,7 +261,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
               className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 isInQueue(episode.id)
                   ? 'bg-[#FACC15] text-black border-[#FACC15]'
-                  : 'bg-[#141416] hover:bg-white/5 text-zinc-200 border-[#242426]'
+                  : 'bg-black hover:bg-white/5 text-zinc-200 border-[#1F1F22]'
               }`}
             >
               <ListPlus className="w-3.5 h-3.5" />
@@ -275,8 +275,8 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
               onClick={() => toggleListened(episode.id)}
               className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 listened
-                  ? 'bg-[#27272A] text-white border-[#3F3F46]'
-                  : 'bg-[#141416] hover:bg-white/5 text-zinc-300 border-[#242426]'
+                  ? 'bg-[#161618] text-white border-[#3F3F46]'
+                  : 'bg-black hover:bg-white/5 text-zinc-300 border-[#1F1F22]'
               }`}
             >
               <Check className={`w-3.5 h-3.5 ${listened ? 'text-[#FACC15]' : 'text-zinc-400'}`} />
@@ -307,7 +307,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
                   ? isXButtonEp
                     ? 'bg-[#EC4899]/15 border-[#EC4899]/40 text-[#EC4899]'
                     : 'bg-[#FACC15]/15 border-[#FACC15]/40 text-[#FACC15]'
-                  : 'bg-[#141416] border-[#242426] text-zinc-400 hover:text-white'
+                  : 'bg-black border-[#1F1F22] text-zinc-400 hover:text-white'
               }`}
               title={favorited ? 'Remove favorite' : 'Favorite episode'}
               aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
@@ -324,8 +324,8 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
                 isOffline
                   ? 'bg-[#FACC15] text-black border-[#FACC15] font-bold'
                   : isDownloading
-                  ? 'bg-[#141416] text-[#FACC15] border-[#242426]'
-                  : 'bg-[#141416] border-[#242426] text-zinc-200 hover:text-white hover:bg-white/5'
+                  ? 'bg-black text-[#FACC15] border-[#1F1F22]'
+                  : 'bg-black border-[#1F1F22] text-zinc-200 hover:text-white hover:bg-white/5'
               }`}
               title={isOffline ? 'Remove offline download' : 'Download for offline listening'}
             >
@@ -352,7 +352,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
               target="_blank"
               rel="noreferrer"
               download
-              className="w-9 h-9 rounded-xl border border-[#242426] bg-[#141416] text-zinc-400 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-center"
+              className="w-9 h-9 rounded-xl border border-[#1F1F22] bg-black text-zinc-400 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-center"
               title="Direct MP3 download"
               aria-label="Direct MP3 download"
             >
@@ -369,7 +369,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
               {guests.map((g) => (
                 <span
                   key={g}
-                  className="text-xs font-medium px-2 py-0.5 rounded-md bg-[#141416] text-zinc-300 border border-[#242426]"
+                  className="text-xs font-medium px-2 py-0.5 rounded-md bg-black text-zinc-300 border border-[#1F1F22]"
                 >
                   {g}
                 </span>
@@ -387,7 +387,7 @@ export const EpisodeModal: React.FC<EpisodeModalProps> = ({ episode, onClose }) 
             />
           </div>
 
-          <div className="pt-3 border-t border-[#242426] flex items-center justify-between text-xs text-zinc-500">
+          <div className="pt-3 border-t border-[#1F1F22] flex items-center justify-between text-xs text-zinc-500">
             <span>{eraLabel}</span>
             <a
               href={episode.link}

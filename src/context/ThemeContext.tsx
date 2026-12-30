@@ -17,26 +17,7 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
-    if (typeof window === 'undefined') return 'material-you-dark';
-    try {
-      const saved = localStorage.getItem('cb_theme_mode');
-      if (
-        saved === 'material-you-dark' ||
-        saved === 'material-you-light' ||
-        saved === 'studio-dark' ||
-        saved === 'oled'
-      ) {
-        return saved;
-      }
-      // If legacy setting exists
-      if (saved === 'material-you') return 'material-you-dark';
-      if (saved === 'dark') return 'material-you-dark'; // default to Material You to demonstrate it
-      return 'material-you-dark';
-    } catch {
-      return 'material-you-dark';
-    }
-  });
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('oled');
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -49,27 +30,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       'theme-studio-dark',
       'theme-oled'
     );
-
-    if (themeMode === 'material-you-dark') {
-      root.classList.add('theme-material-you', 'theme-material-you-dark');
-      root.style.setProperty('--theme-canvas-bg', '#181519');
-      root.style.setProperty('--theme-canvas-color', '#e7e0e5');
-    } else if (themeMode === 'material-you-light') {
-      root.classList.add('theme-material-you', 'theme-material-you-light');
-      root.style.setProperty('--theme-canvas-bg', '#fcf6f5');
-      root.style.setProperty('--theme-canvas-color', '#1e1a1b');
-    } else if (themeMode === 'oled') {
-      root.classList.add('theme-oled');
-      root.style.setProperty('--theme-canvas-bg', '#000000');
-      root.style.setProperty('--theme-canvas-color', '#f3f4f6');
-    } else {
-      root.classList.add('theme-studio-dark');
-      root.style.setProperty('--theme-canvas-bg', '#0e1015');
-      root.style.setProperty('--theme-canvas-color', '#f3f4f6');
-    }
+    root.classList.add('theme-oled');
+    root.style.setProperty('--theme-canvas-bg', '#000000');
+    root.style.setProperty('--theme-canvas-color', '#ffffff');
 
     try {
-      localStorage.setItem('cb_theme_mode', themeMode);
+      localStorage.setItem('cb_theme_mode', 'oled');
     } catch {}
   }, [themeMode]);
 

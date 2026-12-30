@@ -37,8 +37,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#0c0e14] text-zinc-100 flex items-center justify-center p-4">
-          <div className="p-8 max-w-lg w-full bg-[#121520] border border-zinc-800 rounded-3xl text-center space-y-4 shadow-2xl">
+        <div className="min-h-screen bg-black text-zinc-100 flex items-center justify-center p-4">
+          <div className="p-8 max-w-lg w-full bg-black border border-[#1F1F22] rounded-3xl text-center space-y-4 shadow-2xl">
             <div className="w-14 h-14 rounded-2xl bg-red-950/60 border border-red-800/40 text-red-400 flex items-center justify-center mx-auto shadow-md">
               <AlertTriangle className="w-7 h-7" />
             </div>
@@ -60,7 +60,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
               </button>
               <button
                 onClick={() => window.location.reload()}
-                className="px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                className="px-4 py-2.5 bg-[#111113] hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Hard Refresh</span>
               </button>

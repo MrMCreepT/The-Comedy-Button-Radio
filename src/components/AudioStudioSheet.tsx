@@ -74,7 +74,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/75 backdrop-blur-sm"
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/85 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
@@ -87,7 +87,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
             exit={{ y: '100%' }}
             transition={SPRING_SHEET}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-[#0B0B0C] border-t sm:border-x border-[#242426] rounded-t-2xl flex flex-col max-h-[88vh] overflow-hidden text-white will-change-transform"
+            className="w-full max-w-lg bg-black border-t sm:border-x border-[#1F1F22] rounded-t-2xl flex flex-col max-h-[88vh] overflow-hidden text-white will-change-transform"
           >
             {/* Subtle Grab Handle */}
             <div className="pt-3 pb-1 flex justify-center shrink-0">
@@ -95,14 +95,14 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
             </div>
 
             {/* Clean Minimal Header (Title + Close only) */}
-            <div className="px-5 pt-2 pb-3.5 border-b border-[#242426] flex items-center justify-between gap-3 shrink-0">
+            <div className="px-5 pt-2 pb-3.5 border-b border-[#1F1F22] flex items-center justify-between gap-3 shrink-0">
               <h2 className="text-base font-bold tracking-tight text-white">Audio Studio</h2>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 transition={SPRING_TAP}
                 onClick={onClose}
-                className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] hover:bg-white/10 text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full bg-black border border-[#1F1F22] hover:bg-white/10 text-neutral-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                 aria-label="Close audio studio"
               >
                 <X className="w-4 h-4" />
@@ -117,12 +117,12 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                   Audio Processing
                 </p>
 
-                <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+                <div className="rounded-xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22] overflow-hidden">
                   {/* Volume Leveling */}
                   <button
                     type="button"
                     onClick={toggleLoudnessLeveling}
-                    className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors cursor-pointer"
+                    className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#0A0A0A] active:bg-[#111113] transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <Volume2
@@ -149,7 +149,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                           ? isXButton
                             ? 'bg-[#EC4899] justify-end'
                             : 'bg-[#FACC15] justify-end'
-                          : 'bg-neutral-700 justify-start'
+                          : 'bg-[#18181B] justify-start'
                       }`}
                     >
                       <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -160,7 +160,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                   <button
                     type="button"
                     onClick={toggleVoiceBoost}
-                    className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors cursor-pointer"
+                    className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#0A0A0A] active:bg-[#111113] transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <Mic
@@ -187,7 +187,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                           ? isXButton
                             ? 'bg-[#EC4899] justify-end'
                             : 'bg-[#FACC15] justify-end'
-                          : 'bg-neutral-700 justify-start'
+                          : 'bg-[#18181B] justify-start'
                       }`}
                     >
                       <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -198,7 +198,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                   <button
                     type="button"
                     onClick={toggleTrimSilence}
-                    className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#1A1A1E] active:bg-[#1E1E22] transition-colors cursor-pointer"
+                    className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#0A0A0A] active:bg-[#111113] transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <Scissors
@@ -230,7 +230,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                           ? isXButton
                             ? 'bg-[#EC4899] justify-end'
                             : 'bg-[#FACC15] justify-end'
-                          : 'bg-neutral-700 justify-start'
+                          : 'bg-[#18181B] justify-start'
                       }`}
                     >
                       <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -268,7 +268,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                             ? isXButton
                               ? 'bg-[#EC4899] text-white'
                               : 'bg-[#FACC15] text-black'
-                            : 'bg-[#141416] text-neutral-300 hover:bg-[#1D1D21] border border-[#242426]'
+                            : 'bg-black text-neutral-300 hover:bg-[#0A0A0A] border border-[#1F1F22]'
                         }`}
                       >
                         {speed}x
@@ -308,11 +308,11 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                         className={`min-h-[42px] rounded-xl text-xs font-bold tabular-nums transition-colors cursor-pointer will-change-transform ${
                           active
                             ? isOffPreset
-                              ? 'bg-[#27272A] text-white border border-white/10'
+                              ? 'bg-[#161618] text-white border border-white/10'
                               : isXButton
                               ? 'bg-[#EC4899] text-white'
                               : 'bg-[#FACC15] text-black'
-                            : 'bg-[#141416] text-neutral-300 hover:bg-[#1D1D21] border border-[#242426]'
+                            : 'bg-black text-neutral-300 hover:bg-[#0A0A0A] border border-[#1F1F22]'
                         }`}
                       >
                         {preset.label}
@@ -332,7 +332,7 @@ export const AudioStudioSheet: React.FC<AudioStudioSheetProps> = ({ isOpen, onCl
                   onClose();
                   openStorageModal();
                 }}
-                className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-[#141416] hover:bg-[#1A1A1E] active:bg-[#1E1E22] border border-[#242426] flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-black hover:bg-[#0A0A0A] active:bg-[#111113] border border-[#1F1F22] flex items-center justify-between gap-3 transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-3">
                   <HardDriveDownload className="w-4 h-4 text-neutral-300" />

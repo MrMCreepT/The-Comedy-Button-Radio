@@ -31,7 +31,7 @@ export const EpisodePagination: React.FC<EpisodePaginationProps> = React.memo(({
         }}
         disabled={currentPage === 1}
         aria-label="Previous page"
-        className="w-9 h-9 rounded-xl bg-[#141416] border border-[#242426] text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+        className="w-9 h-9 rounded-xl bg-black border border-[#1F1F22] text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
       >
         <ChevronLeft className="w-4 h-4" />
       </motion.button>
@@ -61,7 +61,7 @@ export const EpisodePagination: React.FC<EpisodePaginationProps> = React.memo(({
                   ? isXButton
                     ? 'bg-[#EC4899] text-white border-[#EC4899] font-bold'
                     : 'bg-[#FACC15] text-black border-[#FACC15] font-bold'
-                  : 'bg-[#141416] text-zinc-400 hover:text-white hover:bg-white/10 border-[#242426]'
+                  : 'bg-black text-zinc-400 hover:text-white hover:bg-white/10 border-[#1F1F22]'
               }`}
             >
               {pageNum}
@@ -80,7 +80,7 @@ export const EpisodePagination: React.FC<EpisodePaginationProps> = React.memo(({
         }}
         disabled={currentPage === totalPages}
         aria-label="Next page"
-        className="w-9 h-9 rounded-xl bg-[#141416] border border-[#242426] text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+        className="w-9 h-9 rounded-xl bg-black border border-[#1F1F22] text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
       >
         <ChevronRight className="w-4 h-4" />
       </motion.button>

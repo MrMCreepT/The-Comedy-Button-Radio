@@ -20,6 +20,7 @@ import {
   SPRING_PILL,
   SPRING_TAP,
 } from './MotionPrimitives';
+import { PWAInstallButton } from './PWAInstallButton';
 import {
   Search,
   Youtube,
@@ -56,7 +57,7 @@ const X_BUTTON_HOSTS = [
 
 /**
  * Native Radio & Schedule View
- * Compact live hero card, scannable horizontal schedule rows, clean #0B0B0C / #141416 surfaces.
+ * Compact live hero card, scannable horizontal schedule rows, clean #000000 / #141416 surfaces.
  */
 export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
   showId,
@@ -213,6 +214,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
 
         {/* Right Header Actions — Unified Yellow + White/Grey palette */}
         <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton accentColor={isXButton ? 'pink' : 'yellow'} />
           {!isXButton && onOpenIntro && (
             <motion.button
               type="button"
@@ -222,7 +224,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
                 triggerHaptic(8);
                 onOpenIntro();
               }}
-              className="h-9 px-3 rounded-full bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] text-neutral-200 hover:text-white inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap will-change-transform"
+              className="h-9 px-3 rounded-full bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] text-neutral-200 hover:text-white inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap will-change-transform"
               title="Play Opening Theme Intro"
               aria-label="Play Opening Theme Intro"
             >
@@ -237,7 +239,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
               href="https://youtube.com/@xbuttonshow"
               target="_blank"
               rel="noopener noreferrer"
-              className="h-9 px-3 rounded-full bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] text-neutral-200 hover:text-white inline-flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap will-change-transform"
+              className="h-9 px-3 rounded-full bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] text-neutral-200 hover:text-white inline-flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap will-change-transform"
               title="Watch The X Button on YouTube"
               aria-label="Watch The X Button on YouTube"
             >
@@ -326,7 +328,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
             transition={SPRING_TAP}
             onClick={handleTuneInLive}
             disabled={!onAirEpisode}
-            className="w-13 h-13 min-w-[52px] min-h-[52px] rounded-full bg-[#0B0B0C] text-white hover:bg-neutral-900 flex items-center justify-center shrink-0 transition-colors cursor-pointer will-change-transform"
+            className="w-13 h-13 min-w-[52px] min-h-[52px] rounded-full bg-black text-white hover:bg-black flex items-center justify-center shrink-0 transition-colors cursor-pointer will-change-transform"
             title={
               isPlayingCurrentBroadcast
                 ? isBuffering
@@ -365,7 +367,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
         data-no-swipe="true"
         role="tablist"
         aria-label="Broadcast Schedule Views"
-        className="flex items-center gap-6 border-b border-[#242426] text-sm font-semibold overflow-x-auto no-scrollbar"
+        className="flex items-center gap-6 border-b border-[#1F1F22] text-sm font-semibold overflow-x-auto no-scrollbar"
       >
         {(
           [
@@ -421,7 +423,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: tabDirection * -20 }}
             transition={SLIDE_TRANSITION}
-            className="rounded-2xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden will-change-transform"
+            className="rounded-2xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22] overflow-hidden will-change-transform"
           >
             {displayedRows.map(({ episode, slotLabel, durationLabel }, idx) => {
               const isRowCurrent = currentEpisode?.id === episode.id;
@@ -437,13 +439,13 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
                   transition={SPRING_TAP}
                   onPointerEnter={() => !isRowCurrent && warmEpisode(episode, 0, 'auto')}
                   onTouchStart={() => !isRowCurrent && warmEpisode(episode, 0, 'auto')}
-                  className="flex items-center gap-3.5 p-3 sm:p-3.5 hover:bg-[#19191C] active:bg-[#1E1E22] transition-colors will-change-transform"
+                  className="flex items-center gap-3.5 p-3 sm:p-3.5 hover:bg-[#0A0A0A] active:bg-[#111113] transition-colors will-change-transform"
                 >
                   {/* Compact Square Thumbnail */}
                   <button
                     type="button"
                     onClick={() => onOpenEpisode?.(episode)}
-                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#242426] bg-[#0B0B0C] shrink-0 cursor-pointer"
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#1F1F22] bg-black shrink-0 cursor-pointer"
                     aria-label={`View details for ${cleanTitle}`}
                   >
                     <img
@@ -515,7 +517,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
                         ? isXButton
                           ? 'bg-[#EC4899] text-white'
                           : 'bg-[#FACC15] text-black'
-                        : 'bg-[#202024] hover:bg-[#2A2A30] text-white'
+                        : 'bg-black hover:bg-[#111113] text-white'
                     }`}
                     title={
                       isRowBuffering
@@ -555,7 +557,7 @@ export const RadioStreamStation: React.FC<RadioStreamStationProps> = ({
               className="flex flex-col items-center gap-1.5 shrink-0"
             >
               <div
-                className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-xs bg-[#141416] border border-[#242426]"
+                className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-xs bg-black border border-[#1F1F22]"
                 style={{ color: host.accent }}
               >
                 {host.initial}

@@ -99,7 +99,7 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
 
           <button
             onClick={toggleFullscreen}
-            className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-[#111113] hover:bg-zinc-700 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
             title="Toggle Fullscreen"
             aria-label="Toggle Fullscreen"
           >
@@ -108,7 +108,7 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
 
           <button
             onClick={onClose}
-            className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-[#111113] hover:bg-zinc-700 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
             title="Exit TV Display"
             aria-label="Exit TV Display"
           >
@@ -123,15 +123,15 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
         <div className="relative w-64 h-64 sm:w-80 sm:h-80 md:w-96 md:h-96 shrink-0">
           {/* Animated Vinyl Disc */}
           <div
-            className={`absolute top-2 w-[95%] h-[95%] rounded-full bg-zinc-950 border border-zinc-700/80 shadow-2xl flex items-center justify-center transition-all duration-700 ${
+            className={`absolute top-2 w-[95%] h-[95%] rounded-full bg-black border border-[#1F1F22] shadow-2xl flex items-center justify-center transition-all duration-700 ${
               isPlaying
                 ? 'left-[38%] animate-[spin_18s_linear_infinite]'
                 : 'left-4'
             }`}
           >
             {/* Vinyl Grooves */}
-            <div className="w-[88%] h-[88%] rounded-full border border-zinc-800/80 flex items-center justify-center">
-              <div className="w-[72%] h-[72%] rounded-full border border-zinc-800 flex items-center justify-center">
+            <div className="w-[88%] h-[88%] rounded-full border border-[#1F1F22] flex items-center justify-center">
+              <div className="w-[72%] h-[72%] rounded-full border border-[#1F1F22] flex items-center justify-center">
                 {/* Center Record Label */}
                 <div className="w-[36%] h-[36%] rounded-full overflow-hidden border-2 border-red-600 shadow-md">
                   {artwork && (
@@ -145,7 +145,7 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
           </div>
 
           {/* Album Cover Jacket */}
-          <div className="relative z-10 w-full h-full rounded-3xl overflow-hidden border-2 border-white/15 shadow-2xl bg-zinc-900 shadow-red-950/40">
+          <div className="relative z-10 w-full h-full rounded-3xl overflow-hidden border-2 border-white/15 shadow-2xl bg-black shadow-red-950/40">
             {artwork && (
               <img
                 src={artwork}
@@ -188,7 +188,7 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
           </h1>
 
           <div className="flex items-center justify-center lg:justify-start gap-2 text-sm sm:text-base font-semibold text-zinc-300">
-            <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 text-xs font-bold uppercase">
+            <span className="px-2 py-0.5 rounded bg-[#111113] text-zinc-300 text-xs font-bold uppercase">
               Starring
             </span>
             <span>Brian Altano • Scott Bromley • Ryan Scott • Max Scoville</span>
@@ -196,7 +196,7 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
 
           {/* High-contrast synchronized show notes ticker */}
           {currentEpisode?.description && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 text-zinc-300 text-xs sm:text-sm leading-relaxed max-h-36 overflow-y-auto backdrop-blur-md shadow-inner text-left">
+            <div className="p-4 sm:p-5 rounded-2xl bg-black border border-[#1F1F22] text-zinc-300 text-xs sm:text-sm leading-relaxed max-h-36 overflow-y-auto backdrop-blur-md shadow-inner text-left">
               {currentEpisode.description.replace(/<[^>]*>?/gm, '')}
             </div>
           )}
@@ -216,7 +216,7 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
           <div className="flex items-center gap-2">
             <button
               onClick={togglePlay}
-              className="text-xs font-bold uppercase text-zinc-300 hover:text-white px-3 py-1 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 cursor-pointer"
+              className="text-xs font-bold uppercase text-zinc-300 hover:text-white px-3 py-1 rounded-lg bg-[#111113] hover:bg-zinc-700 cursor-pointer"
             >
               {isPlaying ? 'Pause' : 'Play'}
             </button>

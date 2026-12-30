@@ -51,7 +51,7 @@ export const SleepTimerPopover: React.FC<SleepTimerPopoverProps> = ({
         className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center text-xs font-mono transition-colors cursor-pointer ${
           sleepTimerMinutes
             ? 'text-red-400 bg-red-950/40 border border-red-800/40'
-            : 'text-zinc-300 hover:text-white hover:bg-zinc-800/80'
+            : 'text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80'
         }`}
         title={
           sleepTimerRemaining
@@ -72,7 +72,7 @@ export const SleepTimerPopover: React.FC<SleepTimerPopoverProps> = ({
 
       {isOpen && (
         <div
-          className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl py-1 z-50 min-w-[90px] flex flex-col"
+          className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-black border border-[#1F1F22] rounded-xl shadow-2xl py-1 z-50 min-w-[90px] flex flex-col"
           role="menu"
           aria-label="Sleep timer options"
         >
@@ -87,7 +87,7 @@ export const SleepTimerPopover: React.FC<SleepTimerPopoverProps> = ({
               className={`px-3 py-2 text-xs text-center font-mono font-medium transition-colors cursor-pointer ${
                 sleepTimerMinutes === opt.val
                   ? 'bg-red-600 text-white'
-                  : 'text-zinc-200 hover:bg-zinc-800 hover:text-white'
+                  : 'text-zinc-200 hover:bg-[#0A0A0A] hover:text-white'
               }`}
             >
               {opt.label}

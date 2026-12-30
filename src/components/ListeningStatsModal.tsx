@@ -109,7 +109,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.18 }}
-        className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 backdrop-blur-sm"
+        className="fixed inset-0 z-[80] flex items-end justify-center bg-black/85 backdrop-blur-sm"
         onClick={onClose}
       >
         <motion.div
@@ -121,7 +121,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={SPRING_SHEET}
-          className="w-full max-w-xl bg-[#0B0B0C] border-t border-x border-[#242426] rounded-t-2xl text-white flex flex-col max-h-[88vh] overflow-hidden"
+          className="w-full max-w-xl bg-black border-t border-x border-[#1F1F22] rounded-t-2xl text-white flex flex-col max-h-[88vh] overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Grab Handle */}
@@ -130,7 +130,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
           </div>
 
           {/* Clean Header */}
-          <div className="px-5 pt-2 pb-3.5 border-b border-[#242426] flex items-center justify-between shrink-0">
+          <div className="px-5 pt-2 pb-3.5 border-b border-[#1F1F22] flex items-center justify-between shrink-0">
             <h2 id="stats-modal-title" className="text-base font-bold text-white tracking-tight">
               Listening Stats
             </h2>
@@ -139,7 +139,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
               whileTap={{ scale: 0.94 }}
               transition={SPRING_TAP}
               onClick={onClose}
-              className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full bg-black border border-[#1F1F22] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
               aria-label="Close Listening Stats"
             >
               <X className="w-4 h-4" />
@@ -149,7 +149,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
           {/* Body */}
           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
             {/* Shared-Element Segmented Tab Selector */}
-            <div className="grid grid-cols-3 gap-1 p-1 bg-[#141416] rounded-xl border border-[#242426]">
+            <div className="grid grid-cols-3 gap-1 p-1 bg-black rounded-xl border border-[#1F1F22]">
               {STATS_TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -180,7 +180,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
             {/* TAB 1: OVERVIEW */}
             {activeTab === 'overview' && (
               <div className="space-y-3">
-                <div className="p-4 rounded-xl bg-[#141416] border border-[#242426] flex items-center justify-between gap-3">
+                <div className="p-4 rounded-xl bg-black border border-[#1F1F22] flex items-center justify-between gap-3">
                   <div className="space-y-0.5 min-w-0">
                     <span className="text-[11px] font-semibold text-[#FACC15]">Listener Rank</span>
                     <h4 className="text-lg font-bold text-white truncate">{summary.archetype}</h4>
@@ -188,13 +188,13 @@ Tune in 24/7 at The Comedy Button Radio!`;
                       Top Era: <span className="text-white font-semibold">{summary.topEraName}</span>
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#0B0B0C] border border-[#242426] flex items-center justify-center text-[#FACC15] shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-black border border-[#1F1F22] flex items-center justify-center text-[#FACC15] shrink-0">
                     <Trophy className="w-5 h-5" />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="p-3.5 rounded-xl bg-[#141416] border border-[#242426] space-y-1">
+                  <div className="p-3.5 rounded-xl bg-black border border-[#1F1F22] space-y-1">
                     <div className="flex items-center gap-1.5 text-zinc-400">
                       <Clock className="w-3.5 h-3.5 text-zinc-400" />
                       <span className="text-xs font-medium">Total Listened</span>
@@ -205,7 +205,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-[#141416] border border-[#242426] space-y-1">
+                  <div className="p-3.5 rounded-xl bg-black border border-[#1F1F22] space-y-1">
                     <div className="flex items-center gap-1.5 text-zinc-400">
                       <Flame className="w-3.5 h-3.5 text-[#FACC15]" />
                       <span className="text-xs font-medium">Current Streak</span>
@@ -216,7 +216,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-[#141416] border border-[#242426] space-y-1">
+                  <div className="p-3.5 rounded-xl bg-black border border-[#1F1F22] space-y-1">
                     <div className="flex items-center gap-1.5 text-zinc-400">
                       <CheckCircle2 className="w-3.5 h-3.5 text-zinc-400" />
                       <span className="text-xs font-medium">Completed</span>
@@ -226,7 +226,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-[#141416] border border-[#242426] space-y-1">
+                  <div className="p-3.5 rounded-xl bg-black border border-[#1F1F22] space-y-1">
                     <div className="flex items-center gap-1.5 text-zinc-400">
                       <Calendar className="w-3.5 h-3.5 text-zinc-400" />
                       <span className="text-xs font-medium">Longest Streak</span>
@@ -242,7 +242,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
 
             {/* TAB 2: ERA BREAKDOWN */}
             {activeTab === 'eras' && (
-              <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+              <div className="rounded-xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22] overflow-hidden">
                 {eraRows.map((era) => {
                   const scale = Math.min(1, Math.max(0, era.pct / 100));
                   return (
@@ -257,7 +257,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
                           <p className="text-[11px] text-zinc-500">{era.hours} hrs</p>
                         </div>
                       </div>
-                      <div className="w-full h-1.5 bg-[#242426] rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-[#161618] rounded-full overflow-hidden">
                         <div
                           className={`h-full w-full ${era.barColor} rounded-full origin-left transition-transform duration-300`}
                           style={{ transform: `scaleX(${scale})` }}
@@ -272,7 +272,7 @@ Tune in 24/7 at The Comedy Button Radio!`;
             {/* TAB 3: SHARE CARD */}
             {activeTab === 'shareCard' && (
               <div className="space-y-3.5">
-                <div className="p-4 rounded-xl bg-[#141416] border border-[#242426] space-y-4">
+                <div className="p-4 rounded-xl bg-black border border-[#1F1F22] space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-lg bg-[#FACC15] flex items-center justify-center text-black">
@@ -285,19 +285,19 @@ Tune in 24/7 at The Comedy Button Radio!`;
                         <h4 className="text-xs font-semibold text-white">Year-in-Review</h4>
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-[#0B0B0C] border border-[#242426] text-zinc-200 font-semibold text-[11px]">
+                    <span className="px-2.5 py-1 rounded-full bg-black border border-[#1F1F22] text-zinc-200 font-semibold text-[11px]">
                       {summary.archetype}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="p-3 rounded-lg bg-[#0B0B0C] border border-[#242426]">
+                    <div className="p-3 rounded-lg bg-black border border-[#1F1F22]">
                       <p className="text-[11px] text-zinc-400">Total Hours</p>
                       <p className="text-lg font-bold text-white tabular-nums">
                         {summary.totalHours} hrs
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg bg-[#0B0B0C] border border-[#242426]">
+                    <div className="p-3 rounded-lg bg-black border border-[#1F1F22]">
                       <p className="text-[11px] text-zinc-400">Daily Streak</p>
                       <p className="text-lg font-bold text-[#FACC15] tabular-nums">
                         {summary.currentStreak} days
@@ -305,12 +305,12 @@ Tune in 24/7 at The Comedy Button Radio!`;
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-lg bg-[#0B0B0C] border border-[#242426] space-y-1.5">
+                  <div className="p-3 rounded-lg bg-black border border-[#1F1F22] space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-zinc-400">Top Era</span>
                       <span className="font-semibold text-white">{summary.topEraName}</span>
                     </div>
-                    <div className="w-full h-1.5 bg-[#242426] rounded-full overflow-hidden flex">
+                    <div className="w-full h-1.5 bg-[#161618] rounded-full overflow-hidden flex">
                       <div
                         className="bg-[#FACC15] h-full"
                         style={{ flex: Math.max(0, summary.breakdown.anthony.pct) }}

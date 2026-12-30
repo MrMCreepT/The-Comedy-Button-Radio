@@ -187,7 +187,7 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
         >
           {/* Top Pip */}
           <div
-            className="w-3 h-3 rounded-full border-2 border-[#0B0B0C]"
+            className="w-3 h-3 rounded-full border-2 border-black"
             style={{
               backgroundColor: primaryStroke,
             }}
@@ -207,7 +207,7 @@ export const OscilloscopeWaveform: React.FC<OscilloscopeWaveformProps> = ({
         {/* Hover Tooltip Timestamp */}
         {isHovering && hoverTime !== null && !isDragging && (
           <div
-            className="absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded bg-[#141416] border border-[#242426] text-[10px] font-semibold tabular-nums text-white pointer-events-none z-30"
+            className="absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded bg-black border border-[#1F1F22] text-[10px] font-semibold tabular-nums text-white pointer-events-none z-30"
             style={{
               left: `${Math.max(6, Math.min(94, (hoverTime / safeDuration) * 100))}%`,
             }}

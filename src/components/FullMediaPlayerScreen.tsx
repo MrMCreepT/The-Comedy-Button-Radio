@@ -110,7 +110,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="mt-4 px-5 py-3 min-h-[44px] rounded-full bg-[#141416] border border-[#242426] text-white text-xs font-semibold hover:bg-[#1C1C1F] cursor-pointer"
+          className="mt-4 px-5 py-3 min-h-[44px] rounded-full bg-black border border-[#1F1F22] text-white text-xs font-semibold hover:bg-[#0A0A0A] cursor-pointer"
         >
           Return to Radio
         </button>
@@ -213,7 +213,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
       dragConstraints={{ top: 0, bottom: 0 }}
       dragElastic={{ top: 0, bottom: 0.5 }}
       onDragEnd={handleSheetDragEnd}
-      className="fixed inset-0 z-[60] bg-[#0B0B0C] overflow-y-auto overscroll-contain will-change-transform"
+      className="fixed inset-0 z-[60] bg-black overflow-y-auto overscroll-contain will-change-transform"
     >
       <div className="w-full max-w-xl mx-auto px-4 sm:px-6 pt-3 pb-[calc(32px+env(safe-area-inset-bottom))] flex flex-col space-y-5 select-none">
         {/* Native Drag-Down Grab Handle */}
@@ -241,7 +241,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
               triggerHaptic(8);
               onBack();
             }}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] text-white flex items-center justify-center transition-colors cursor-pointer will-change-transform"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] text-white flex items-center justify-center transition-colors cursor-pointer will-change-transform"
             title="Minimize Player"
             aria-label="Minimize Player"
           >
@@ -270,7 +270,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
                 ? isXButtonEp
                   ? 'bg-[#EC4899] border-[#EC4899] text-white'
                   : 'bg-[#FACC15] border-[#FACC15] text-black'
-                : 'bg-[#141416] border-[#242426] text-neutral-400 hover:text-white hover:bg-[#1C1C1F]'
+                : 'bg-black border-[#1F1F22] text-neutral-400 hover:text-white hover:bg-[#0A0A0A]'
             }`}
             title={favorited ? 'Remove Favorite' : 'Save Favorite'}
             aria-label="Toggle favorite"
@@ -282,7 +282,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
         {/* Native X Button Audio / Video Segmented Toggle with Shared-Element Pill */}
         {isXButtonEp && (
           <div className="flex justify-center">
-            <div className="relative inline-flex items-center p-1 rounded-xl bg-[#141416] border border-[#242426]">
+            <div className="relative inline-flex items-center p-1 rounded-xl bg-black border border-[#1F1F22]">
               <button
                 type="button"
                 onClick={() => handleSwitchMediaMode('audio')}
@@ -325,7 +325,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
       {isXButtonEp && mediaMode === 'video' ? (
         <div>
           {youtubeVideoId ? (
-            <div className="w-full aspect-video rounded-2xl overflow-hidden border border-[#242426] bg-black">
+            <div className="w-full aspect-video rounded-2xl overflow-hidden border border-[#1F1F22] bg-black">
               <iframe
                 src={buildYouTubeEmbedUrl(youtubeVideoId, currentTime)}
                 title={currentEpisode.title}
@@ -335,7 +335,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
               />
             </div>
           ) : (
-            <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-[#242426] bg-[#141416] flex flex-col items-center justify-center p-6 text-center gap-3">
+            <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-[#1F1F22] bg-black flex flex-col items-center justify-center p-6 text-center gap-3">
               <img
                 src={getArtworkUrl(currentEpisode.imageUrl)}
                 alt={currentEpisode.title}
@@ -366,7 +366,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSwitchMediaMode('audio')}
-                    className="min-h-[44px] px-4 py-2 rounded-full bg-[#202024] hover:bg-[#2A2A30] text-white text-xs font-semibold cursor-pointer"
+                    className="min-h-[44px] px-4 py-2 rounded-full bg-black hover:bg-[#111113] text-white text-xs font-semibold cursor-pointer"
                   >
                     Back to Audio
                   </button>
@@ -380,7 +380,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           onPointerDown={(e) => dragControls.start(e)}
           className="flex flex-col items-center justify-center pt-1 touch-none"
         >
-          <div className="w-60 h-60 sm:w-72 sm:h-72 rounded-2xl overflow-hidden border border-[#242426] bg-[#141416]">
+          <div className="w-60 h-60 sm:w-72 sm:h-72 rounded-2xl overflow-hidden border border-[#1F1F22] bg-black">
             <img
               src={getArtworkUrl(currentEpisode.imageUrl)}
               alt={currentEpisode.title}
@@ -422,7 +422,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           whileTap={{ scale: 0.94 }}
           transition={SPRING_TAP}
           onClick={cycleSpeed}
-          className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] text-neutral-200 hover:text-white text-xs font-bold tabular-nums flex items-center justify-center cursor-pointer transition-colors will-change-transform"
+          className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] text-neutral-200 hover:text-white text-xs font-bold tabular-nums flex items-center justify-center cursor-pointer transition-colors will-change-transform"
           title={`Speed: ${playbackRate}x (saved per show)`}
         >
           {playbackRate}x
@@ -436,7 +436,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
             triggerHaptic(8);
             skip(-15);
           }}
-          className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] text-neutral-200 hover:text-white flex items-center justify-center cursor-pointer transition-colors relative will-change-transform"
+          className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] text-neutral-200 hover:text-white flex items-center justify-center cursor-pointer transition-colors relative will-change-transform"
           title="Rewind 15 seconds"
           aria-label="Rewind 15 seconds"
         >
@@ -468,7 +468,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
             triggerHaptic(8);
             skip(30);
           }}
-          className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] text-neutral-200 hover:text-white flex items-center justify-center cursor-pointer transition-colors relative will-change-transform"
+          className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] text-neutral-200 hover:text-white flex items-center justify-center cursor-pointer transition-colors relative will-change-transform"
           title="Fast forward 30 seconds"
           aria-label="Fast forward 30 seconds"
         >
@@ -489,7 +489,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center cursor-pointer transition-colors border will-change-transform ${
             isCasting
               ? 'bg-[#FACC15] border-[#FACC15] text-black'
-              : 'bg-[#141416] border-[#242426] text-neutral-200 hover:text-white hover:bg-[#1C1C1F]'
+              : 'bg-black border-[#1F1F22] text-neutral-200 hover:text-white hover:bg-[#0A0A0A]'
           }`}
           title={isCasting ? `Casting to ${castDeviceName || 'Device'}` : 'Cast Audio'}
           aria-label="Cast Audio"
@@ -505,7 +505,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           whileTap={{ scale: 0.94 }}
           transition={SPRING_TAP}
           onClick={handleOpenSaveMoment}
-          className="min-h-[52px] px-2 py-2 rounded-xl bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] flex flex-col items-center justify-center gap-1 text-neutral-200 transition-colors cursor-pointer will-change-transform"
+          className="min-h-[52px] px-2 py-2 rounded-xl bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] flex flex-col items-center justify-center gap-1 text-neutral-200 transition-colors cursor-pointer will-change-transform"
         >
           <BookmarkPlus className={`w-4 h-4 ${isXButtonEp ? 'text-[#EC4899]' : 'text-[#FACC15]'}`} />
           <span className="text-[11px] font-semibold">Save Bit</span>
@@ -519,7 +519,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
             triggerHaptic(8);
             onOpenQueue?.('queue');
           }}
-          className="min-h-[52px] px-2 py-2 rounded-xl bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] flex flex-col items-center justify-center gap-1 text-neutral-200 transition-colors cursor-pointer will-change-transform"
+          className="min-h-[52px] px-2 py-2 rounded-xl bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] flex flex-col items-center justify-center gap-1 text-neutral-200 transition-colors cursor-pointer will-change-transform"
         >
           <ListMusic className="w-4 h-4 text-neutral-300" />
           <span className="text-[11px] font-semibold tabular-nums">
@@ -540,7 +540,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
               ? isXButtonEp
                 ? 'bg-[#EC4899]/15 border-[#EC4899]/50 text-white'
                 : 'bg-[#FACC15]/15 border-[#FACC15]/50 text-white'
-              : 'bg-[#141416] hover:bg-[#1C1C1F] border-[#242426] text-neutral-200'
+              : 'bg-black hover:bg-[#0A0A0A] border-[#1F1F22] text-neutral-200'
           }`}
         >
           <SlidersHorizontal
@@ -562,7 +562,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
           whileTap={{ scale: 0.94 }}
           transition={SPRING_TAP}
           onClick={handleShareTimestamp}
-          className="min-h-[52px] px-2 py-2 rounded-xl bg-[#141416] hover:bg-[#1C1C1F] border border-[#242426] flex flex-col items-center justify-center gap-1 text-neutral-200 transition-colors cursor-pointer will-change-transform"
+          className="min-h-[52px] px-2 py-2 rounded-xl bg-black hover:bg-[#0A0A0A] border border-[#1F1F22] flex flex-col items-center justify-center gap-1 text-neutral-200 transition-colors cursor-pointer will-change-transform"
         >
           <Share2 className="w-4 h-4 text-neutral-300" />
           <span className="text-[11px] font-semibold">Share</span>
@@ -581,7 +581,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
       {showNotePrompt && (
         <form
           onSubmit={handleConfirmSaveMoment}
-          className="p-3.5 rounded-2xl bg-[#141416] border border-[#242426] space-y-2.5"
+          className="p-3.5 rounded-2xl bg-black border border-[#1F1F22] space-y-2.5"
         >
           <div className="flex items-center justify-between text-xs">
             <span className={`font-semibold tabular-nums ${isXButtonEp ? 'text-[#EC4899]' : 'text-[#FACC15]'}`}>
@@ -602,7 +602,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
               onChange={(e) => setMomentNote(e.target.value)}
               placeholder="Optional label (e.g. 'Brian's Taco Bell rant')"
               autoFocus
-              className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[#0B0B0C] border border-[#242426] text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
+              className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-black border border-[#1F1F22] text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
             />
             <button
               type="submit"
@@ -636,7 +636,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
             )}
           </div>
 
-          <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+          <div className="rounded-xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22] overflow-hidden">
             {episodeMoments.map((m) => (
               <div
                 key={m.id}
@@ -699,7 +699,7 @@ export const FullMediaPlayerScreen: React.FC<FullMediaPlayerScreenProps> = ({
             </button>
           )}
         </div>
-        <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed bg-[#141416] p-4 rounded-xl border border-[#242426] line-clamp-5">
+        <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed bg-black p-4 rounded-xl border border-[#1F1F22] line-clamp-5">
           {currentEpisode.description.replace(/<[^>]*>?/gm, '') || 'No additional show notes.'}
         </p>
       </div>

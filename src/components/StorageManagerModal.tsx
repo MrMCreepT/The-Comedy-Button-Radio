@@ -157,7 +157,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.18 }}
-        className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 backdrop-blur-sm"
+        className="fixed inset-0 z-[80] flex items-end justify-center bg-black/85 backdrop-blur-sm"
         onClick={onClose}
       >
         <motion.div
@@ -170,7 +170,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
           exit={{ y: '100%' }}
           transition={SPRING_SHEET}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-xl bg-[#0B0B0C] border-t border-x border-[#242426] rounded-t-2xl flex flex-col max-h-[88vh] overflow-hidden text-white"
+          className="w-full max-w-xl bg-black border-t border-x border-[#1F1F22] rounded-t-2xl flex flex-col max-h-[88vh] overflow-hidden text-white"
         >
           {/* Grab Handle */}
           <div className="pt-2.5 pb-1 flex justify-center shrink-0">
@@ -178,7 +178,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
           </div>
 
           {/* Clean Header */}
-          <div className="px-5 pt-2 pb-3.5 border-b border-[#242426] flex items-center justify-between shrink-0">
+          <div className="px-5 pt-2 pb-3.5 border-b border-[#1F1F22] flex items-center justify-between shrink-0">
             <h2 id="storage-sheet-title" className="text-base font-bold text-white tracking-tight">
               Offline Downloads
             </h2>
@@ -187,7 +187,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
               whileTap={{ scale: 0.94 }}
               transition={SPRING_TAP}
               onClick={onClose}
-              className="w-9 h-9 rounded-full bg-[#141416] border border-[#242426] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full bg-black border border-[#1F1F22] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
               aria-label="Close Offline Downloads"
             >
               <X className="w-4 h-4" />
@@ -197,7 +197,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
           {/* Body */}
           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
             {/* Storage Quota Card */}
-            <div className="p-4 rounded-xl bg-[#141416] border border-[#242426] space-y-3">
+            <div className="p-4 rounded-xl bg-black border border-[#1F1F22] space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-zinc-400 flex items-center gap-1.5 font-medium">
                   <HardDrive className="w-3.5 h-3.5 text-zinc-400" />
@@ -208,7 +208,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                 </span>
               </div>
 
-              <div className="w-full h-1.5 bg-[#242426] rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-[#161618] rounded-full overflow-hidden">
                 <div
                   className="h-full w-full bg-[#FACC15] rounded-full origin-left transition-transform duration-300"
                   style={{ transform: `scaleX(${usageScale})` }}
@@ -234,7 +234,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
             {/* Smart Auto-Download Grouped Container */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-zinc-400">Auto-Download</p>
-              <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+              <div className="rounded-xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22] overflow-hidden">
                 <div className="px-3.5 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-white">Smart Auto-Download</p>
@@ -250,7 +250,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                     }}
                     aria-label="Toggle Smart Auto-Download"
                     className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
-                      autoDownloadSettings.enabled ? 'bg-[#FACC15] justify-end' : 'bg-[#27272A] justify-start'
+                      autoDownloadSettings.enabled ? 'bg-[#FACC15] justify-end' : 'bg-[#161618] justify-start'
                     }`}
                   >
                     <span
@@ -279,7 +279,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                             className={`w-9 h-8 rounded-lg text-xs font-bold cursor-pointer transition-colors tabular-nums ${
                               autoDownloadSettings.maxEpisodes === count
                                 ? 'bg-[#FACC15] text-black'
-                                : 'bg-[#0B0B0C] text-zinc-400 border border-[#242426] hover:text-white'
+                                : 'bg-black text-zinc-400 border border-[#1F1F22] hover:text-white'
                             }`}
                           >
                             {count}
@@ -297,7 +297,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                           updateAutoDownloadSettings({ wifiOnly: !autoDownloadSettings.wifiOnly });
                         }}
                         className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
-                          autoDownloadSettings.wifiOnly ? 'bg-[#FACC15] justify-end' : 'bg-[#27272A] justify-start'
+                          autoDownloadSettings.wifiOnly ? 'bg-[#FACC15] justify-end' : 'bg-[#161618] justify-start'
                         }`}
                         aria-label="Toggle Wi-Fi only auto-download"
                       >
@@ -322,7 +322,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                       });
                     }}
                     className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
-                      autoDownloadSettings.autoDeleteFinished ? 'bg-[#FACC15] justify-end' : 'bg-[#27272A] justify-start'
+                      autoDownloadSettings.autoDeleteFinished ? 'bg-[#FACC15] justify-end' : 'bg-[#161618] justify-start'
                     }`}
                     aria-label="Toggle auto-delete after finished"
                   >
@@ -380,7 +380,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                   <button
                     type="button"
                     onClick={() => setShowClearConfirm(false)}
-                    className="min-h-[42px] px-3 py-2.5 rounded-xl bg-[#141416] border border-[#242426] hover:bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer"
+                    className="min-h-[42px] px-3 py-2.5 rounded-xl bg-black border border-[#1F1F22] hover:bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -392,7 +392,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                   transition={SPRING_TAP}
                   onClick={() => setShowClearConfirm(true)}
                   disabled={downloadedEpisodes.length === 0}
-                  className="min-h-[42px] px-3.5 py-2.5 rounded-xl bg-[#141416] hover:bg-[#19191C] text-zinc-300 hover:text-white border border-[#242426] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
+                  className="min-h-[42px] px-3.5 py-2.5 rounded-xl bg-black hover:bg-[#0A0A0A] text-zinc-300 hover:text-white border border-[#1F1F22] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
                 >
                   <Trash2 className="w-4 h-4 text-zinc-400" />
                   <span>Clear All Downloads</span>
@@ -402,7 +402,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
 
             {/* Status Notice */}
             {bulkDownloadStatus && (
-              <div className="p-3 rounded-xl bg-[#141416] border border-[#242426] text-xs text-zinc-200 flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-black border border-[#1F1F22] text-xs text-zinc-200 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#FACC15] shrink-0" />
                 <span className="truncate">{bulkDownloadStatus}</span>
               </div>
@@ -430,7 +430,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                   <span>Checking saved audio...</span>
                 </div>
               ) : downloadedEpisodes.length === 0 ? (
-                <div className="p-7 rounded-xl bg-[#141416] border border-[#242426] text-center space-y-1.5">
+                <div className="p-7 rounded-xl bg-black border border-[#1F1F22] text-center space-y-1.5">
                   <Download className="w-6 h-6 text-zinc-500 mx-auto" />
                   <p className="text-xs font-semibold text-zinc-200">No episodes downloaded yet</p>
                   <p className="text-[11px] text-zinc-500 max-w-xs mx-auto leading-relaxed">
@@ -438,7 +438,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({ isOpen
                   </p>
                 </div>
               ) : (
-                <div className="rounded-xl bg-[#141416] border border-[#242426] divide-y divide-[#242426] overflow-hidden">
+                <div className="rounded-xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22] overflow-hidden">
                   {downloadedEpisodes.map((ep) => {
                     const isCurrentlyActive = currentEpisode?.id === ep.id;
                     const matchedEpisode = playlist.find((p) => p.id === ep.id);

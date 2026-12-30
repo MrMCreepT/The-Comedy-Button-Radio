@@ -19,7 +19,7 @@ interface BottomNavDockProps {
 }
 
 /**
- * Solid edge-to-edge native docked bottom tab bar (#0B0B0C with 1px #242426 top border).
+ * Solid edge-to-edge native docked bottom tab bar (#000000 with 1px #242426 top border).
  */
 export const BottomNavDock: React.FC<BottomNavDockProps> = ({
   activeTab,
@@ -39,7 +39,7 @@ export const BottomNavDock: React.FC<BottomNavDockProps> = ({
     <nav
       aria-label="Bottom Navigation"
       data-no-swipe="true"
-      className={`fixed bottom-0 inset-x-0 z-50 bg-[#0B0B0C] border-t border-[#242426] pb-[env(safe-area-inset-bottom)] select-none ${className}`}
+      className={`fixed bottom-0 inset-x-0 z-50 bg-black border-t border-[#1F1F22] pb-[env(safe-area-inset-bottom)] select-none ${className}`}
     >
       <div className="max-w-4xl mx-auto h-16 px-2 flex items-center justify-around">
         {/* 1. Live Radio */}
@@ -131,7 +131,7 @@ export const BottomNavDock: React.FC<BottomNavDockProps> = ({
               />
               {isPlaying && (
                 <span
-                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-[#0B0B0C] ${
+                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-black ${
                     isXButtonTrack ? 'bg-[#EC4899]' : 'bg-[#FACC15]'
                   }`}
                 />

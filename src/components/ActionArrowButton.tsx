@@ -32,7 +32,7 @@ export const ActionArrowButton: React.FC<ActionArrowButtonProps> = ({
 
   const themeClasses = {
     light: 'bg-white text-zinc-900 hover:bg-zinc-100 shadow-md',
-    dark: 'bg-[#181a20] text-white hover:bg-zinc-800 shadow-md border border-white/10',
+    dark: 'bg-black text-white hover:bg-[#0A0A0A] shadow-md border border-white/10',
     coral: 'bg-[#ff6355] text-white hover:bg-[#fa5344] shadow-md',
     yellow: 'bg-[#f4be47] text-zinc-950 hover:bg-[#eab034] shadow-md',
   }[theme];

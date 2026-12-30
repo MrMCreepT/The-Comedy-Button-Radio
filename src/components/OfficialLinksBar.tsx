@@ -56,7 +56,7 @@ export const OfficialLinksBar: React.FC<OfficialLinksBarProps> = ({
             className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer shadow-sm ${
               link.highlight
                 ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25 hover:border-amber-400'
-                : 'bg-zinc-900/80 border-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-800 hover:border-zinc-700'
+                : 'bg-black border-[#1F1F22] text-zinc-300 hover:text-white hover:bg-[#0A0A0A] hover:border-[#1F1F22]'
             }`}
             title={`${link.name} - ${link.description}`}
           >
@@ -87,7 +87,7 @@ export const OfficialLinksBar: React.FC<OfficialLinksBarProps> = ({
             rel="noopener noreferrer"
             whileHover={{ scale: 1.02, y: -2 }}
             whileTap={{ scale: 0.98 }}
-            className="group relative flex items-start gap-3.5 p-3.5 rounded-2xl bg-[#121520] hover:bg-[#161a28] border border-zinc-800/90 hover:border-zinc-700 transition-all shadow-md cursor-pointer overflow-hidden"
+            className="group relative flex items-start gap-3.5 p-3.5 rounded-2xl bg-black hover:bg-[#161a28] border border-[#1F1F22] hover:border-[#1F1F22] transition-all shadow-md cursor-pointer overflow-hidden"
           >
             {/* Ambient accent background glow */}
             <div
@@ -97,7 +97,7 @@ export const OfficialLinksBar: React.FC<OfficialLinksBarProps> = ({
 
             {/* Icon Container */}
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border border-zinc-700/60 shadow-inner group-hover:scale-105 transition-transform"
+              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border border-[#1F1F22] shadow-inner group-hover:scale-105 transition-transform"
               style={{
                 backgroundColor: `${link.accentColor}15`,
                 color: link.accentColor,
@@ -140,7 +140,7 @@ export const OfficialLinksBar: React.FC<OfficialLinksBarProps> = ({
           rel="noopener noreferrer"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-colors"
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-[#0A0A0A]/80 transition-colors"
           title={`${link.name}: ${link.description}`}
         >
           <span style={{ color: link.accentColor }}>

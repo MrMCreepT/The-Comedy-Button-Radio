@@ -114,7 +114,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                 key={episode.id}
                 onMouseEnter={() => warmEpisode(episode, point.currentTime, 'auto')}
                 onTouchStart={() => warmEpisode(episode, point.currentTime, 'auto')}
-                className="snap-start shrink-0 w-[250px] sm:w-[270px] rounded-xl bg-[#141416] border border-[#242426] hover:border-[#323236] transition-colors overflow-hidden flex flex-col justify-between"
+                className="snap-start shrink-0 w-[250px] sm:w-[270px] rounded-xl bg-black border border-[#1F1F22] hover:border-[#2E2E32] transition-colors overflow-hidden flex flex-col justify-between"
               >
                 <div className="p-2.5 flex items-center gap-2.5">
                   <button
@@ -126,7 +126,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                     }}
                     className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
                   >
-                    <div className="relative w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-[#242426]">
+                    <div className="relative w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-[#1F1F22]">
                       <img
                         src={getArtworkUrl(episode.imageUrl)}
                         alt={episode.title}
@@ -175,7 +175,7 @@ export const ContinueListeningRail: React.FC<ContinueListeningRailProps> = ({
                   </button>
                 </div>
 
-                <div className="h-[2px] w-full bg-[#242426]">
+                <div className="h-[2px] w-full bg-[#161618]">
                   <div
                     className={`h-full ${isX ? 'bg-[#EC4899]' : 'bg-[#FACC15]'}`}
                     style={{ width: `${pct}%` }}

@@ -151,7 +151,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
               }}
               transition={{ type: 'spring', damping: 28, stiffness: 320 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-[#121520] border-t border-zinc-700/80 rounded-t-3xl p-6 flex flex-col max-h-[92vh] overflow-y-auto text-zinc-100 shadow-2xl space-y-5 select-none"
+              className="bg-black border-t border-[#1F1F22] rounded-t-3xl p-6 flex flex-col max-h-[92vh] overflow-y-auto text-zinc-100 shadow-2xl space-y-5 select-none"
               style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
             >
               {/* Sheet Drag Handle & Unified Header (Resolved conflicting controls: standardized single pull-down handle & chevron) */}
@@ -170,7 +170,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
               </div>
 
               {/* Large Mobile Artwork */}
-              <div className="relative w-48 h-48 sm:w-56 sm:h-56 mx-auto rounded-2xl overflow-hidden shadow-2xl border border-zinc-700/70 shrink-0">
+              <div className="relative w-48 h-48 sm:w-56 sm:h-56 mx-auto rounded-2xl overflow-hidden shadow-2xl border border-[#1F1F22] shrink-0">
                 <img
                   src={getArtworkUrl(currentEpisode.imageUrl)}
                   alt={currentEpisode.title}
@@ -196,7 +196,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                   <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${
                     playMode === 'radio'
                       ? 'bg-red-950 text-red-300 border border-red-700'
-                      : 'bg-zinc-800 text-zinc-300 border border-zinc-700'
+                      : 'bg-[#111113] text-zinc-300 border border-[#1F1F22]'
                   }`}>
                     {playMode === 'radio' ? '24/7 Live Radio' : 'On-Demand Episode'}
                   </span>
@@ -206,7 +206,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     </span>
                   )}
                   {currentEpisode.isBonus && (
-                    <span className="text-[10px] font-medium bg-zinc-800 text-zinc-200 px-2 py-0.5 rounded-md">
+                    <span className="text-[10px] font-medium bg-[#111113] text-zinc-200 px-2 py-0.5 rounded-md">
                       Special
                     </span>
                   )}
@@ -219,7 +219,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
 
               {/* Dynamic 60fps Audio Waveform Visualizer */}
               <div className="px-2">
-                <div className="h-11 w-full px-2 py-1 rounded-xl bg-zinc-900/60 border border-zinc-800/80 flex items-center justify-center">
+                <div className="h-11 w-full px-2 py-1 rounded-xl bg-black border border-[#1F1F22] flex items-center justify-center">
                   <WaveformVisualizer
                     isPlaying={isPlaying}
                     currentTime={currentTime}
@@ -245,7 +245,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     max={duration || 100}
                     value={currentTime}
                     onChange={(e) => seek(Number(e.target.value))}
-                    className="w-full h-2.5 bg-zinc-800 rounded-full appearance-none cursor-pointer accent-red-600 focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                    className="w-full h-2.5 bg-[#111113] rounded-full appearance-none cursor-pointer accent-red-600 focus:outline-none focus:ring-2 focus:ring-red-500/50"
                     style={{
                       background: `linear-gradient(to right, #dc2626 ${progressPercent}%, #27272a ${progressPercent}%)`
                     }}
@@ -266,7 +266,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     triggerHaptic(8);
                     playPreviousEpisode();
                   }}
-                  className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-zinc-900 border border-zinc-700/80 text-zinc-200 flex items-center justify-center cursor-pointer active:bg-zinc-700 shadow-sm"
+                  className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-black border border-[#1F1F22] text-zinc-200 flex items-center justify-center cursor-pointer active:bg-zinc-700 shadow-sm"
                   title="Previous Episode"
                   aria-label="Previous Episode"
                 >
@@ -277,7 +277,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 <motion.button
                   whileTap={{ scale: 0.88, rotate: -15 }}
                   onClick={() => skip(-15)}
-                  className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-zinc-800/90 text-zinc-200 flex items-center justify-center cursor-pointer active:bg-zinc-700 shadow-md relative"
+                  className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-[#111113] text-zinc-200 flex items-center justify-center cursor-pointer active:bg-zinc-700 shadow-md relative"
                   title="Rewind 15 seconds"
                   aria-label="Rewind 15 seconds"
                 >
@@ -301,7 +301,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 <motion.button
                   whileTap={{ scale: 0.88, rotate: 15 }}
                   onClick={() => skip(30)}
-                  className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-zinc-800/90 text-zinc-200 flex items-center justify-center cursor-pointer active:bg-zinc-700 shadow-md relative"
+                  className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-[#111113] text-zinc-200 flex items-center justify-center cursor-pointer active:bg-zinc-700 shadow-md relative"
                   title="Fast forward 30 seconds"
                   aria-label="Fast forward 30 seconds"
                 >
@@ -318,7 +318,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     triggerHaptic(8);
                     playNextEpisode();
                   }}
-                  className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-zinc-900 border border-zinc-700/80 text-zinc-200 flex items-center justify-center cursor-pointer active:bg-zinc-700 shadow-sm"
+                  className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-black border border-[#1F1F22] text-zinc-200 flex items-center justify-center cursor-pointer active:bg-zinc-700 shadow-sm"
                   title="Next Episode"
                   aria-label="Next Episode"
                 >
@@ -327,7 +327,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
               </div>
 
               {/* Secondary Utility Controls (All ≥ 48px touch targets) */}
-              <div className="flex items-center justify-around gap-2 pt-2 border-t border-zinc-800/80 text-xs flex-wrap">
+              <div className="flex items-center justify-around gap-2 pt-2 border-t border-[#1F1F22] text-xs flex-wrap">
                 {/* Speed Toggle */}
                 <div className="relative">
                   <button
@@ -336,13 +336,13 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       setShowSpeedMenu(!showSpeedMenu);
                       setShowSleepTimerMenu(false);
                     }}
-                    className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700/80 font-mono font-bold text-zinc-200 flex items-center gap-1 cursor-pointer active:bg-zinc-800"
+                    className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F22] font-mono font-bold text-zinc-200 flex items-center gap-1 cursor-pointer active:bg-[#111113]"
                     aria-label={`Playback speed ${playbackRate}x`}
                   >
                     <span>{playbackRate}x</span>
                   </button>
                   {showSpeedMenu && (
-                    <div className="absolute bottom-full mb-2 left-0 bg-zinc-900 border border-zinc-700 rounded-xl py-1 shadow-2xl z-50 flex flex-col w-24">
+                    <div className="absolute bottom-full mb-2 left-0 bg-black border border-[#1F1F22] rounded-xl py-1 shadow-2xl z-50 flex flex-col w-24">
                       {speedOptions.map((rate) => (
                         <button
                           key={rate}
@@ -352,7 +352,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                             setShowSpeedMenu(false);
                           }}
                           className={`min-h-[44px] px-3 py-2 text-xs text-left font-mono font-semibold ${
-                            playbackRate === rate ? 'bg-red-600 text-white' : 'text-zinc-200 hover:bg-zinc-800'
+                            playbackRate === rate ? 'bg-red-600 text-white' : 'text-zinc-200 hover:bg-[#0A0A0A]'
                           }`}
                         >
                           {rate}x
@@ -370,10 +370,10 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       setShowSleepTimerMenu(!showSleepTimerMenu);
                       setShowSpeedMenu(false);
                     }}
-                    className={`min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl border flex items-center gap-1.5 cursor-pointer font-semibold transition-colors active:bg-zinc-800 ${
+                    className={`min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl border flex items-center gap-1.5 cursor-pointer font-semibold transition-colors active:bg-[#111113] ${
                       sleepTimerRemaining !== null
                         ? 'bg-red-950/80 border-red-700 text-red-300'
-                        : 'bg-zinc-900 border-zinc-700/80 text-zinc-200'
+                        : 'bg-black border-[#1F1F22] text-zinc-200'
                     }`}
                     aria-label="Sleep timer"
                   >
@@ -381,7 +381,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     <span>{sleepTimerRemaining !== null ? formatSeconds(sleepTimerRemaining) : 'Timer'}</span>
                   </button>
                   {showSleepTimerMenu && (
-                    <div className="absolute bottom-full mb-2 left-0 bg-zinc-900 border border-zinc-700 rounded-xl py-1 shadow-2xl z-50 flex flex-col w-28">
+                    <div className="absolute bottom-full mb-2 left-0 bg-black border border-[#1F1F22] rounded-xl py-1 shadow-2xl z-50 flex flex-col w-28">
                       {sleepTimerOptions.map((opt) => (
                         <button
                           key={opt.label}
@@ -390,7 +390,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                             setShowSleepTimerMenu(false);
                           }}
                           className={`min-h-[44px] px-3 py-2 text-xs text-left font-semibold ${
-                            sleepTimerMinutes === opt.val ? 'bg-red-600 text-white' : 'text-zinc-200 hover:bg-zinc-800'
+                            sleepTimerMinutes === opt.val ? 'bg-red-600 text-white' : 'text-zinc-200 hover:bg-[#0A0A0A]'
                           }`}
                         >
                           {opt.label}
@@ -456,7 +456,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     setIsMobileExpanded(false);
                     onOpenEpisode?.(currentEpisode);
                   }}
-                  className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700/80 text-zinc-200 hover:text-white flex items-center gap-1.5 font-semibold cursor-pointer active:bg-zinc-800"
+                  className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F22] text-zinc-200 hover:text-white flex items-center gap-1.5 font-semibold cursor-pointer active:bg-[#111113]"
                   aria-label="View Show Notes"
                 >
                   <FileText className="w-4 h-4 text-red-400" />
@@ -472,10 +472,10 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     triggerHaptic(10);
                     toggleFavorite(currentEpisode.id);
                   }}
-                  className={`min-h-[48px] min-w-[48px] p-3 rounded-xl border flex items-center justify-center cursor-pointer active:bg-zinc-800 ${
+                  className={`min-h-[48px] min-w-[48px] p-3 rounded-xl border flex items-center justify-center cursor-pointer active:bg-[#111113] ${
                     favorited
                       ? 'bg-red-950/80 border-red-800 text-red-400'
-                      : 'bg-zinc-900 border-zinc-700/80 text-zinc-300'
+                      : 'bg-black border-[#1F1F22] text-zinc-300'
                   }`}
                   title={favorited ? 'Favorited' : 'Add to favorites'}
                   aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
@@ -627,7 +627,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
             <motion.button
               whileTap={{ scale: 0.88, rotate: -15 }}
               onClick={() => skip(-15)}
-              className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-200 active:text-white flex items-center justify-center cursor-pointer relative active:bg-zinc-800"
+              className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-200 active:text-white flex items-center justify-center cursor-pointer relative active:bg-[#111113]"
               title="Rewind 15s"
               aria-label="Rewind 15 seconds"
             >
@@ -654,7 +654,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                 triggerHaptic(8);
                 setIsMobileExpanded(true);
               }}
-              className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 active:text-white flex items-center justify-center cursor-pointer active:bg-zinc-800"
+              className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 active:text-white flex items-center justify-center cursor-pointer active:bg-[#111113]"
               title="Expand player"
               aria-label="Expand player"
             >
@@ -697,7 +697,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                   triggerHaptic(8);
                   setIsMinimized(false);
                 }}
-                className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl bg-zinc-800/80 text-zinc-200 hover:text-white flex items-center justify-center cursor-pointer"
+                className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl bg-[#111113] text-zinc-200 hover:text-white flex items-center justify-center cursor-pointer"
                 title="Expand player"
                 aria-label="Expand player"
               >
@@ -717,7 +717,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     <img
                       src={getArtworkUrl(currentEpisode.imageUrl)}
                       alt={currentEpisode.title}
-                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-zinc-700/80 shadow-md group-hover:opacity-90 transition-opacity"
+                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-[#1F1F22] shadow-md group-hover:opacity-90 transition-opacity"
                       onError={handleImageError}
                       referrerPolicy="no-referrer"
                     />
@@ -738,7 +738,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       <span className={`text-[10px] font-bold uppercase px-1.5 py-0.2 rounded-md ${
                         playMode === 'radio'
                           ? 'bg-red-950/90 text-red-300 border border-red-700/80'
-                          : 'bg-zinc-800 text-zinc-300'
+                          : 'bg-[#111113] text-zinc-300'
                       }`}>
                         {playMode === 'radio' ? '24/7 Live' : 'Archive'}
                       </span>
@@ -772,7 +772,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                         triggerHaptic(8);
                         playPreviousEpisode();
                       }}
-                      className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors flex items-center justify-center cursor-pointer"
+                      className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80 transition-colors flex items-center justify-center cursor-pointer"
                       title="Previous Episode"
                       aria-label="Previous Episode"
                     >
@@ -783,7 +783,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     <motion.button
                       whileTap={{ scale: 0.9, rotate: -15 }}
                       onClick={() => skip(-15)}
-                      className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors flex items-center justify-center cursor-pointer relative"
+                      className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80 transition-colors flex items-center justify-center cursor-pointer relative"
                       title="Rewind 15 seconds"
                       aria-label="Rewind 15 seconds"
                     >
@@ -807,7 +807,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     <motion.button
                       whileTap={{ scale: 0.9, rotate: 15 }}
                       onClick={() => skip(30)}
-                      className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors flex items-center justify-center cursor-pointer relative"
+                      className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80 transition-colors flex items-center justify-center cursor-pointer relative"
                       title="Fast forward 30 seconds"
                       aria-label="Fast forward 30 seconds"
                     >
@@ -824,7 +824,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                         triggerHaptic(8);
                         playNextEpisode();
                       }}
-                      className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors flex items-center justify-center cursor-pointer"
+                      className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80 transition-colors flex items-center justify-center cursor-pointer"
                       title="Next Episode"
                       aria-label="Next Episode"
                     >
@@ -880,7 +880,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                         max={duration || 100}
                         value={currentTime}
                         onChange={(e) => seek(Number(e.target.value))}
-                        className="w-full h-1.5 bg-zinc-800 group-hover:h-2.5 rounded-full appearance-none cursor-pointer accent-red-600 focus:outline-none transition-all"
+                        className="w-full h-1.5 bg-[#111113] group-hover:h-2.5 rounded-full appearance-none cursor-pointer accent-red-600 focus:outline-none transition-all"
                         style={{
                           background: `linear-gradient(to right, #dc2626 ${progressPercent}%, #27272a ${progressPercent}%)`
                         }}
@@ -904,7 +904,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center transition-colors cursor-pointer relative ${
                       isCasting
                         ? 'text-yellow-400 bg-yellow-950/40 border border-yellow-400/60 shadow-sm'
-                        : 'text-zinc-300 hover:text-white hover:bg-zinc-800/80'
+                        : 'text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80'
                     }`}
                     title={isCasting ? `Casting to ${castDeviceName || 'Device'}` : 'Cast to TV or Speakers'}
                     aria-label="Cast to TV or Speakers"
@@ -922,7 +922,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center transition-colors cursor-pointer relative ${
                       voiceBoostEnabled
                         ? 'text-yellow-400 bg-yellow-950/50 border border-yellow-400/70 shadow-sm'
-                        : 'text-zinc-300 hover:text-white hover:bg-zinc-800/80'
+                        : 'text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80'
                     }`}
                     title={voiceBoostEnabled ? 'Voice Boost & EQ Active (Click to disable)' : 'Enable Speech Vocal Boost & Compressor'}
                     aria-label="Voice Boost and Equalizer"
@@ -938,7 +938,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       triggerHaptic(8);
                       openCastReceiver();
                     }}
-                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors flex items-center justify-center cursor-pointer"
+                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80 transition-colors flex items-center justify-center cursor-pointer"
                     title="Open Dedicated TV Receiver Screen"
                     aria-label="Open Dedicated TV Receiver Screen"
                   >
@@ -952,7 +952,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       triggerHaptic(8);
                       openStatsModal();
                     }}
-                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors flex items-center justify-center cursor-pointer"
+                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80 transition-colors flex items-center justify-center cursor-pointer"
                     title="Listening Statistics & Year-in-Review Highlights"
                     aria-label="Listening Statistics & Year-in-Review Highlights"
                   >
@@ -966,7 +966,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       triggerHaptic(8);
                       onOpenEpisode?.(currentEpisode);
                     }}
-                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 hover:text-white hover:bg-zinc-800/80 transition-colors flex items-center justify-center cursor-pointer"
+                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80 transition-colors flex items-center justify-center cursor-pointer"
                     title="View Show Notes"
                     aria-label="View Show Notes"
                   >
@@ -985,7 +985,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                     className={`w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                       favorited
                         ? 'text-red-500 hover:text-red-400 bg-red-950/40 border border-red-800/40'
-                        : 'text-zinc-300 hover:text-white hover:bg-zinc-800/80'
+                        : 'text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80'
                     }`}
                     title={favorited ? 'Remove from favorites' : 'Favorite'}
                     aria-label={favorited ? 'Remove from favorites' : 'Favorite'}
@@ -1002,8 +1002,8 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       isCurrentOffline
                         ? 'text-yellow-400 bg-yellow-950/40 border border-yellow-400/60'
                         : isDownloadingCurrent
-                        ? 'text-yellow-300 bg-zinc-800'
-                        : 'text-zinc-300 hover:text-white hover:bg-zinc-800/80'
+                        ? 'text-yellow-300 bg-[#111113]'
+                        : 'text-zinc-300 hover:text-white hover:bg-[#0A0A0A]/80'
                     }`}
                     title={
                       isCurrentOffline
@@ -1058,7 +1058,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       step="0.05"
                       value={isMuted ? 0 : volume}
                       onChange={(e) => setVolume(Number(e.target.value))}
-                      className="w-16 h-1.5 bg-zinc-800 rounded-full appearance-none cursor-pointer accent-red-600"
+                      className="w-16 h-1.5 bg-[#111113] rounded-full appearance-none cursor-pointer accent-red-600"
                     />
                   </div>
 
@@ -1069,7 +1069,7 @@ export const AudioPlayer: React.FC<{ onOpenEpisode?: (episode: any) => void }> =
                       triggerHaptic(8);
                       setIsMinimized(true);
                     }}
-                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer hover:bg-zinc-800/80"
+                    className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer hover:bg-[#0A0A0A]/80"
                     title="Minimize player"
                     aria-label="Minimize player"
                   >

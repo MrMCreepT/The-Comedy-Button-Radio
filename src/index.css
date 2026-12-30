@@ -5,7 +5,7 @@
     overflow-x: hidden;
     max-width: 100vw;
     width: 100%;
-    background-color: #0B0B0C;
+    background-color: #000000;
     color: #ffffff;
   }
   body {
@@ -31,27 +31,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle 90s CRT / 35mm broadcast texture for opening titles */
-.cinema-scanlines {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.03) 0px,
-    rgba(255, 255, 255, 0.03) 1px,
-    transparent 1px,
-    transparent 4px
-  );
-}
-
-/* Clean dark scrollbars */
+/* Clean AMOLED scrollbars */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: #0B0B0C;
+  background: #000000;
 }
 ::-webkit-scrollbar-thumb {
-  background: #242426;
+  background: #1F1F22;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {

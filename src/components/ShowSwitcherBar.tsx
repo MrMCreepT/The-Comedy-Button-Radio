@@ -33,7 +33,7 @@ export const ShowSwitcherBar: React.FC<ShowSwitcherBarProps> = ({
       <div
         role="tablist"
         aria-label="Podcast Station Switcher"
-        className="relative grid grid-cols-2 p-1 rounded-xl bg-[#141416] border border-[#242426]"
+        className="relative grid grid-cols-2 p-1 rounded-xl bg-black border border-[#1F1F22]"
       >
         <motion.button
           type="button"

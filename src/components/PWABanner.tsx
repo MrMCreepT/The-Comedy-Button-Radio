@@ -61,13 +61,13 @@ export const PWABanner: React.FC = () => {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 50, opacity: 0 }}
             transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-            className="fixed bottom-24 sm:bottom-20 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-md z-40 bg-[#151926]/95 backdrop-blur-md border border-red-500/30 rounded-2xl p-3 shadow-2xl shadow-black/80 flex items-center justify-between gap-3"
+            className="fixed bottom-24 sm:bottom-20 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-md z-40 bg-black border border-[#1F1F22] rounded-2xl p-3 flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3 min-w-0">
               <img
                 src="/pwa-192x192.png"
                 alt="Comedy Button"
-                className="w-10 h-10 rounded-xl object-cover border border-red-500/40 shrink-0 shadow"
+                className="w-10 h-10 rounded-xl object-cover border border-[#1F1F22] shrink-0"
               />
               <div className="min-w-0">
                 <p className="text-xs font-bold text-white truncate">Install The Comedy Button</p>
@@ -79,14 +79,14 @@ export const PWABanner: React.FC = () => {
               <motion.button
                 whileTap={{ scale: 0.94 }}
                 onClick={handleInstallClick}
-                className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-md shadow-red-950/40 flex items-center gap-1.5 transition cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-black text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Install</span>
               </motion.button>
               <button
                 onClick={handleDismiss}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
                 title="Dismiss"
               >
                 <X className="w-4 h-4" />

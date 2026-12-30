@@ -205,7 +205,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
       onTouchStart={handleCardTouchStart}
       onTouchEnd={handleCardTouchEnd}
       onFocus={() => !isCurrent && onWarmEpisode?.(episode)}
-      className={`relative flex items-center gap-3.5 p-3 sm:p-3.5 hover:bg-[#19191C] active:bg-[#1E1E22] transition-colors select-none will-change-transform ${cornerClass} ${
+      className={`relative flex items-center gap-3.5 p-3 sm:p-3.5 hover:bg-[#0A0A0A] active:bg-[#111113] transition-colors select-none will-change-transform ${cornerClass} ${
         isMenuOpen ? 'z-30' : 'z-0'
       }`}
     >
@@ -213,7 +213,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
       <button
         type="button"
         onClick={() => onOpenEpisode(episode)}
-        className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#242426] bg-[#0B0B0C] shrink-0 cursor-pointer"
+        className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#1F1F22] bg-black shrink-0 cursor-pointer"
         aria-label={`View details for ${cleanTitle}`}
       >
         <img
@@ -331,7 +331,7 @@ export const EpisodeCard: React.FC<EpisodeCardProps> = React.memo(({
                 exit={{ opacity: 0, scale: 0.95, y: openMenuUpward ? 6 : -6 }}
                 transition={{ duration: 0.16, ease: EASE_SNAPPY }}
                 onClick={(e) => e.stopPropagation()}
-                className={`absolute right-0 w-48 rounded-xl bg-[#141416] border border-[#242426] shadow-2xl py-1 z-40 divide-y divide-[#242426] ${
+                className={`absolute right-0 w-48 rounded-xl bg-black border border-[#1F1F22] shadow-2xl py-1 z-40 divide-y divide-[#1F1F22] ${
                   openMenuUpward ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right'
                 }`}
               >
