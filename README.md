@@ -1,215 +1,148 @@
-# The Comedy Button
+# The Comedy Button — Live Radio & Podcast Archive
 
-A modern, high-performance web application, 24/7 synchronized radio broadcast station, and complete episode archive for **The Comedy Button** podcast — featuring all 560+ episodes across 13+ years of the show.
-
-Designed as an installable Progressive Web App (PWA) with client-side epoch synchronization, offline audio caching, Material You dynamic tonal theming, Web Audio DSP speech enhancement, and zero-server static deployment capability.
+A native-grade **24/7 synchronized live radio station** and **complete episode archive** for **The Comedy Button** (560+ episodes) and **The X Button**, built as an installable Progressive Web App (PWA) and Capacitor-ready mobile app with a pure **AMOLED `#000000`** interface.
 
 ---
 
-## ✨ Key Features
+## Features
 
-### 📻 24/7 Epoch-Synchronized Live Radio
-- **Global Time-Synced Stream**: Every listener worldwide hears the exact same second of the exact same episode concurrently, governed by deterministic epoch time calculations without requiring an expensive streaming media server.
-- **On-Air Broadcast Stage**:
-  - Live progress tracker with elapsed time, remaining countdown, and smooth second ticks.
-  - One-tap **"Jump to Live"** resync button to immediately catch back up if audio was paused or drifted.
-  - Upcoming show schedule queue with one-tap reminder alerts.
-  - Recently aired history allowing on-demand replay.
-- **Sleep Timer with Exponential Fade**:
-  - 15, 30, 45, and 60-minute auto-shutoff presets.
-  - Smooth 30-second exponential volume decay preventing abrupt cutoffs.
+### Dual-Channel Switcher
+- **The Comedy Button** (`#FACC15` yellow) & **The X Button** (`#EC4899` pink) in one unified interface.
+- Spring-animated segmented channel switcher with directional transitions and independent per-show playback state and preferences.
 
-### 🎨 Material You & Dynamic Theming
-- **Material 3 (M3) Dynamic Tonal Design**:
-  - **M3 Dark**: Warm obsidian surfaces (`#181519`), tonal graphite containers, and coral-crimson accents (`#ff8577` & `#ffdad6`).
-  - **M3 Light**: The signature Google Pixel pastel aesthetic with warm porcelain backgrounds (`#fcf6f5`), pure white floating cards, and button-red accents (`#b3261e`).
-- **Studio Dark**: Classic carbon audio suite styling (`#0e1015`).
-- **OLED Pure Black**: Battery-saving `#000000` true black mode for modern smartphone screens.
-- **1-Click Header Pill**: Rapidly cycle between all appearance modes directly from the top navigation bar.
+### 24/7 Epoch-Synchronized Live Radio
+- **Global Time-Synced Broadcast**: Every listener worldwide hears the exact same second of the same episode concurrently via deterministic client-side epoch scheduling (`timelineScheduler.ts`)—no streaming server required.
+- **On-Air Stage & Broadcast Schedule**: Clean live hero card with animated 3-bar equalizer, tabular countdown timers, one-tap live resync, and `Live Radio`, `Up Next`, and `Recent` schedule views.
+- **Opening Broadcast Intro**: Optional animated opening sequence (`ThemeIntroModal`) featuring a real-time Web Audio API frequency spectrum canvas, interactive chapter rail (`Intro`, `Cast`, `Archive`, `Drop`, `Roster`), host roll call, custom theme audio upload, and a 3-second equal-power crossfade directly into the live stream.
 
-### 🎙️ Complete Episode Archive (560+ Episodes)
-- **Instant Search**: Real-time filtering across episode titles, episode numbers, and full show notes text.
-- **Host Era Classification**:
-  - *Anthony Gallegos Era* (Episodes 1–177)
-  - *Kristin Van De Yar Era* (Episodes 178–499)
-  - *Grand Finale Era* (Episodes 500+)
-- **Smart Filtering & Sorting**: Filter by unplayed, favorites, downloaded offline shows, and bonus episodes; sort by newest, oldest, longest, and shortest duration.
-- **True Random Shuffle**: Cryptographically secure episode picker powered by `crypto.getRandomValues`.
-- **Rich Show Notes**: Guest appearance badges (Jared Petty, Greg Miller, Ryan Clements, and more), HTML formatted descriptions, and original publication metadata.
+### Complete Episode Archive
+- **Instant Search & Filtering**: Filter across 560+ episodes by title, episode number, show notes, host era (*Anthony Gallegos Era*, *Kristin Van De Yar Era*, *Grand Finale Era*), topic tags, unplayed/favorites/downloaded status, and sort order.
+- **Scannable Flat List**: Compact hairline-divided rows with one-tap Play/Pause and a contextual `...` menu for Up Next queueing, favorites, offline download, played toggle, and full show notes with guest detection.
+- **True Random Shuffle**: Cryptographically uniform random episode picker powered by `crypto.getRandomValues`.
 
-### 🔊 Voice Boost & Web Audio DSP
-- **Speech Clarity Engine**:
-  - Dynamics processing graph featuring high-pass rumble reduction (80Hz cutoff), vocal presence boost (2.4kHz band), and gentle compression (threshold: -24dB, knee: 30dB, ratio: 4:1) for crystal-clear host banter in noisy environments.
-- **Dynamic 60fps Waveform Visualizer**:
-  - Real-time animated canvas waveform with amplitude smoothing and fluid color gradients.
-- **Adaptive Stream Resolution**:
-  - Direct hardware-accelerated playback from the Libsyn CDN with automatic fallback proxying when cross-origin Web Audio analysis is needed.
+### Audio Studio & Playback Controls
+- **Web Audio DSP Chain**: Toggleable **Volume Leveling**, **Voice Boost EQ** (80 Hz high-pass, 2.4 kHz presence boost, gentle dynamics compression), and **Trim Silence**.
+- **Per-Show Speed & Sleep Timer**: Variable playback speeds remembered per show plus 15–60 minute sleep timer presets with smooth exponential fade-out.
+- **Docked Mini-Player & Full-Screen Sheet**: Edge-to-edge docked mini-player sitting cleanly above the bottom tab bar, expanding into a spring-driven, drag-to-dismiss full-screen player with interactive waveform scrubber and Up Next queue management.
+- **System Media Session**: Hardware media keys, Bluetooth controls, and lock-screen artwork/metadata via the Media Session API.
 
-### 📱 Progressive Web App (PWA) & Offline Storage
-- **Installable Native Experience**: Full Web App Manifest with standalone display mode, orientation lock, and automated high-res icon generation.
-- **IndexedDB Audio Caching**: Save full audio files to device storage for offline playback on airplanes, subways, or low-connectivity areas.
-- **Storage Quota Dashboard**: Live browser storage measurement via `navigator.storage.estimate()` showing available device space, cached MBs, and per-episode cache management.
+### Audio Output & Ambient TV Mode
+- **Audio Output Bottom Sheet**: Unified routing for **Google Cast** (Chromecast, Nest speakers, smart TVs), **Apple AirPlay**, and **Bluetooth** devices.
+- **Ambient TV Receiver**: Dedicated fullscreen display (`CastReceiverScreen` & `/receiver.html`) with album art backdrop, readable show notes, and remote playback controls.
 
-### 📺 Google Cast & Ambient TV Display
-- **Google Cast Web Sender**: Stream audio seamlessly to Chromecasts, Google Nest speakers, and smart TVs.
-- **Fullscreen TV Receiver Screen**: Dedicated ambient theater display featuring vinyl turntable animations, album art backdrops, high-contrast readable show notes, and remote playback controls.
+### Pure AMOLED Design & Motion System
+- **True `#000000` AMOLED Surfaces**: Built for OLED displays using `#000000` backgrounds, crisp `1px` `#1F1F22` hairline borders, subtle `#0A0A0A`/`#111113` press highlights, and unified `#FACC15` / `#EC4899` accents.
+- **Native Bottom Sheets**: All secondary flows (Audio Studio, Audio Output, Up Next Queue, Offline Storage, Listening Stats, Episode Show Notes, Install Guide) share a consistent edge-to-edge bottom sheet architecture.
+- **60fps GPU Motion**: Shared-element spring transitions (`motion/react` `layoutId`), tactile press scaling, and GPU-only `transform`/`opacity` animations with full `prefers-reduced-motion` support.
 
-### 📊 Listening Stats & Era Wrapped
-- **Private Telemetry**: Tracks total minutes listened, completed episodes, current listening streaks, and favorite eras.
-- **100% Client-Side**: Stored locally in `localStorage` with zero third-party tracking or telemetry.
+### Installable PWA, Offline Caching & Mobile Builds
+- **Smart Conditional Install**: Header `Install` button triggers the native browser install prompt (or opens step-by-step iOS Safari / desktop install instructions) and automatically hides once installed or running in standalone/native mode.
+- **IndexedDB Offline Downloads**: Download full episodes locally for airplane/offline listening and manage device quota through the **Offline Downloads** sheet (`navigator.storage.estimate()`).
+- **Private Listening Stats**: Client-side listening time, completed episodes, streaks, and era breakdowns stored strictly in `localStorage` with zero external tracking.
+- **iOS & Android Packaging**: Pre-configured with Capacitor (`capacitor.config.ts`). See [`MOBILE_BUILD.md`](./MOBILE_BUILD.md) for native build instructions.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend Framework** | [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/) |
-| **Bundler & Tooling** | [Vite 6](https://vitejs.dev/) with Rollup code-splitting |
-| **Styling & Design** | [Tailwind CSS v4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/) |
-| **Animations** | [Motion](https://motion.dev/) (hardware-accelerated GPU transitions) |
-| **Audio Processing** | Web Audio API (`AudioContext`, `BiquadFilterNode`, `DynamicsCompressorNode`), Media Session API |
-| **Offline Storage** | IndexedDB, Workbox, [Vite PWA Plugin](https://vite-pwa-org.netlify.app/) |
-| **Full-Stack Server** | [Node.js](https://nodejs.org/) (v20+ / v22+), [Express](https://expressjs.com/), [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) |
+| **UI & State** | React 19, TypeScript, Tailwind CSS v4, Lucide React |
+| **Motion** | Motion (`motion/react`) with spring physics & reduced-motion support |
+| **Audio & Media** | Web Audio API (`AudioContext`, `AnalyserNode`, `BiquadFilterNode`, `DynamicsCompressorNode`), Media Session API, Google Cast Web Sender |
+| **Offline & PWA** | `vite-plugin-pwa`, Workbox, IndexedDB, Sharp (icon generation) |
+| **Build & Server** | Vite 6, Express, `fast-xml-parser`, `esbuild`, `tsx` |
+| **Native Mobile** | Capacitor 9 (`@capacitor/core`, `@capacitor/cli`) |
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
-- **Node.js**: v20.x or v22.x
-- **npm**: v10.x or higher
+- **Node.js** v20+ or v22+
+- **npm** v10+
 
-### Installation
+### Local Development
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-username/the-comedy-button.git
-cd the-comedy-button
-
 # Install dependencies
 npm install
-```
 
-### Development Mode
-
-Starts the Node.js/Express development server with Vite middleware on port 3000:
-
-```bash
+# Start Express + Vite dev server on http://localhost:3000
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser.
+### Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Starts the Express + Vite middleware dev server on port `3000`. |
+| `npm run lint` | Runs TypeScript type-checking (`tsc --noEmit`). |
+| `npm run prebuild` | Generates static RSS feed snapshots (`public/data/`) and PWA icons. |
+| `npm run build` | Builds the client bundle (`dist/`) and bundles `server.ts` into `dist/server.cjs`. |
+| `npm start` | Runs the production Node server. |
+| `npm run build:mobile` | Generates static data/icons and builds static assets for Capacitor. |
+| `npm run cap:sync` | Runs `build:mobile` and syncs the web bundle to native Capacitor projects. |
+
+### Static Hosting
+Because the live radio schedule and episode snapshots run client-side, the `dist/` directory can also be deployed directly to any static host or CDN (Netlify, Vercel, Cloudflare Pages, GitHub Pages) without running `server.ts`.
 
 ---
 
-## 📦 Production Build & Deployment
+## Project Structure
 
-### Build Command
-
-```bash
-npm run build
-```
-
-This executes:
-1. `npm run prebuild`: Crawls the live Libsyn RSS feed into `/public/data/` snapshots and generates all PWA icon resolutions.
-2. `vite build`: Compiles and bundles optimized static assets into `dist/`.
-3. `esbuild server.ts`: Bundles the Express backend into `dist/server.cjs`.
-
-### Production Server
-
-To start the full-stack production server:
-
-```bash
-npm start
-```
-
-### Static Hosting (GitHub Pages / Netlify / Vercel)
-
-The app is built to run 100% client-side if a backend server is not available:
-- Deploy the contents of the `dist/` directory directly to any static web host or CDN.
-- In static mode, the client uses `timelineScheduler.ts` to compute the live synchronized broadcast time directly from the user's system clock.
-
----
-
-## 📂 Project Architecture
-
-```
+```text
 ├── public/
-│   ├── assets/
-│   │   ├── logo.png               # Official transparent 3D logo
-│   │   └── cover.jpg              # High-resolution podcast cover
-│   ├── audio/                     # Theme tune & intro audio
-│   ├── data/                      # Static JSON feed snapshots (episodes & info)
-│   ├── favicon.ico                # Favicon and PWA icons
-│   └── receiver.html              # Custom Google Cast receiver web app
+│   ├── assets/                 # Show logos and cover artwork
+│   ├── audio/                  # Intro theme audio assets
+│   ├── data/                   # Pre-generated RSS JSON snapshots
+│   └── receiver.html           # Custom Google Cast receiver page
 ├── scripts/
-│   ├── generate-pwa-icons.ts      # Sharp-based PWA icon generator
-│   └── generate-static-data.ts    # Libsyn RSS feed crawler & JSON builder
+│   ├── generate-pwa-icons.ts   # Sharp-based PWA & Apple touch icon generator
+│   └── generate-static-data.ts # RSS feed crawler & static JSON builder
 ├── src/
-│   ├── assets/                    # Bundled assets (imported directly into JS)
-│   │   └── logo.png               # Bundled logo for zero-404 production resilience
 │   ├── components/
-│   │   ├── AudioPlayer.tsx        # Persistent bottom player & mobile drawer
-│   │   ├── CastModal.tsx          # Device selector dialog
-│   │   ├── CastReceiverScreen.tsx # Fullscreen TV & ambient display mode
-│   │   ├── ComedyButtonLogo.tsx   # Resilient logo component with multi-tier fallbacks
-│   │   ├── ComedyPlayButton.tsx   # Interactive tactile 3D red play button
-│   │   ├── EpisodeArchive.tsx     # 560+ episode catalog with search & filters
-│   │   ├── EpisodeCard.tsx        # Episode card with playback & offline triggers
-│   │   ├── EpisodeModal.tsx       # Full show notes reader with guest detection
-│   │   ├── EpisodePagination.tsx  # Accessible pagination controls
-│   │   ├── ErrorBoundary.tsx      # React error boundary component
-│   │   ├── Footer.tsx             # Official links and community credits
-│   │   ├── ListeningStatsModal.tsx# Listening stats & year-in-review breakdown
-│   │   ├── Navbar.tsx             # Top navigation bar, tab switcher, and theme cycle pill
-│   │   ├── PWABanner.tsx          # PWA install banner
-│   │   ├── RadioStreamStation.tsx # 24/7 Live Radio view & schedule queue
-│   │   ├── SleepTimerPopover.tsx  # Sleep timer presets & countdown
-│   │   ├── StorageManagerModal.tsx# IndexedDB offline downloads manager
-│   │   ├── ThemeIntroModal.tsx    # Theme song player & host roll-call animation
-│   │   └── WaveformVisualizer.tsx # Dynamic 60fps audio waveform canvas
+│   │   ├── RadioStreamStation.tsx   # 24/7 Live Radio hero, schedule tabs & header
+│   │   ├── ShowSwitcherBar.tsx      # Dual-channel shared-element switcher
+│   │   ├── EpisodeArchive.tsx       # Searchable, filterable 560+ episode archive
+│   │   ├── EpisodeCard.tsx          # Flat hairline episode row + contextual menu
+│   │   ├── FloatingMiniPlayer.tsx   # Docked mini-player above bottom tab bar
+│   │   ├── FullMediaPlayerScreen.tsx# Drag-to-dismiss full-screen player sheet
+│   │   ├── BottomNavDock.tsx        # Edge-to-edge AMOLED bottom navigation bar
+│   │   ├── ThemeIntroModal.tsx      # Interactive Web Audio opening broadcast intro
+│   │   ├── AudioStudioSheet.tsx     # DSP toggles, speed & sleep timer sheet
+│   │   ├── CastModal.tsx            # Audio Output (Cast / AirPlay / Bluetooth) sheet
+│   │   ├── CastReceiverScreen.tsx   # Ambient TV display mode
+│   │   ├── UpNextQueueSheet.tsx     # Up Next queue management sheet
+│   │   ├── StorageManagerModal.tsx  # IndexedDB offline downloads & quota sheet
+│   │   ├── EpisodeModal.tsx         # Episode show notes & guest tags sheet
+│   │   ├── ListeningStatsModal.tsx  # Client-side listening stats sheet
+│   │   ├── PWAInstallButton.tsx     # Conditional header install trigger
+│   │   ├── PWAInstallModal.tsx      # Platform-aware PWA install guide sheet
+│   │   └── MotionPrimitives.tsx     # Shared springs, equalizer & icon crossfade
 │   ├── context/
-│   │   ├── AudioContext.tsx       # Core playback state, playlist, and audio element
-│   │   ├── CastContext.tsx        # Google Cast SDK integration
-│   │   └── ThemeContext.tsx       # Theme modes (M3 Dark, M3 Light, Studio, OLED)
-│   ├── data/
-│   │   └── links.ts               # Official store, Patreon, Discord, and streaming links
+│   │   ├── AudioContext.tsx         # Playback engine, queue & per-show state
+│   │   ├── CastContext.tsx          # Google Cast SDK & AirPlay state
+│   │   └── ThemeContext.tsx         # AMOLED theme configuration
 │   ├── hooks/
-│   │   ├── useAudioEffects.ts     # Web Audio API speech enhancement hook
-│   │   ├── useMediaSession.ts     # Lock-screen controls & metadata sync
-│   │   ├── useModalA11y.ts        # Keyboard focus trap & escape dismissal
-│   │   └── useSleepTimer.ts       # Sleep timer decay logic
-│   ├── services/
-│   │   └── api.ts                 # API client with static fallback handling
-│   ├── utils/
-│   │   ├── assets.ts              # Artwork resolver & image error fallbacks
-│   │   ├── haptics.ts             # Mobile vibration triggers
-│   │   ├── offlineStorage.ts      # IndexedDB audio caching utilities
-│   │   ├── podcastEras.ts         # Era classification rules
-│   │   ├── timelineScheduler.ts   # Client-side deterministic live schedule engine
-│   │   └── trueRandom.ts          # Cryptographic random selection
-│   ├── App.tsx                    # Top-level view router & modal container
-│   ├── index.css                  # Global Tailwind v4 and Material You M3 themes
-│   ├── main.tsx                   # React root entry point
-│   └── types.ts                   # TypeScript interfaces and data models
-├── server.ts                      # Express API server & static asset handler
-├── package.json                   # Project dependencies and npm scripts
-├── tsconfig.json                  # TypeScript compiler options
-└── vite.config.ts                 # Vite, PWA, and build chunking configuration
+│   │   ├── useAudioEffects.ts       # Web Audio DSP chain hook
+│   │   ├── useMediaSession.ts       # OS lock-screen & media key bindings
+│   │   ├── useModalA11y.ts          # Focus trap & Escape dismissal
+│   │   ├── usePWAInstall.ts         # Install prompt & standalone state detection
+│   │   └── useSleepTimer.ts         # Sleep timer & fade-out controller
+│   ├── services/api.ts              # Feed client with static JSON fallback
+│   ├── utils/                       # Timeline scheduler, IndexedDB, eras, formatting
+│   ├── App.tsx                      # Root layout, view router & sheet host
+│   └── index.css                    # Tailwind v4 & AMOLED tokens
+├── capacitor.config.ts              # Capacitor iOS/Android configuration
+├── server.ts                        # Express API proxy & static server
+└── vite.config.ts                   # Vite, PWA manifest & bundle config
 ```
 
 ---
 
-## ⚡ Performance & Resilience
-- **Zero Broken Assets in Production**: Bundled Vite imports guarantee that images and logos resolve cleanly across subpaths, reverse proxies, and CDN caching layers.
-- **Fast First Paint**: Critical JavaScript is split under **~50 kB gzipped**, with heavy dialogs (Stats, Cast, Receiver, Show Notes) code-split on-demand via `React.lazy`.
-- **Accessibility**: Full keyboard navigation, focus trapping (`useModalA11y`), and explicit ARIA labels across all audio player controls.
+## License & Credits
 
----
+This fan-built radio station and open-source project is licensed under the MIT License.
 
-## 📄 License & Credits
-
-This fan-created station and open-source project is licensed under the [MIT License](LICENSE).
-
-*Audio, artwork, and podcast content are copyright &copy; [The Comedy Button](https://www.thecomedybutton.com) and its hosts (Brian Altano, Scott Bromley, Anthony Gallegos, Ryan Scott, Max Scoville, and Kristin Van De Yar).*
+*Podcast audio, artwork, and show content are copyright &copy; [The Comedy Button](https://www.thecomedybutton.com) and its hosts (Brian Altano, Scott Bromley, Anthony Gallegos, Ryan Scott, Max Scoville, and Kristin Van De Yar).*
