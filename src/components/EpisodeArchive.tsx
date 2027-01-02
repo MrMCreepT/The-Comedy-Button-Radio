@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { motion } from 'motion/react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Episode, PodcastMeta } from '../types';
 import { useAudio } from '../context/AudioContext';
 import {
@@ -8,15 +8,21 @@ import {
 } from '../utils/showNotesFilter';
 import { downloadEpisodeForOffline } from '../utils/offlineStorage';
 import { EpisodeCard } from './EpisodeCard';
-import { EpisodePagination } from './EpisodePagination';
+import {
+  ArchiveFilterSheet,
+  ArchiveEra,
+  ArchiveFilterType,
+  ArchiveSortBy,
+} from './ArchiveFilterSheet';
 import {
   Search,
-  ChevronDown,
+  SlidersHorizontal,
+  Shuffle,
   X,
   RotateCcw,
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
-import { SPRING_TAP } from './MotionPrimitives';
+import { EASE_SNAPPY, SPRING_TAP } from './MotionPrimitives';
 
 interface EpisodeArchiveProps {
   episodes: Episode[];
@@ -24,12 +30,50 @@ interface EpisodeArchiveProps {
   loading: boolean;
   onOpenEpisode: (episode: Episode) => void;
   onPlayTrueRandom?: () => void;
+  onShowToast?: (message: string, onUndo?: () => void) => void;
+  hasMiniPlayer?: boolean;
+  autoFocusSearchToken?: number;
 }
 
+interface ArchiveSection {
+  key: string;
+  label: string;
+  railLabel: string;
+  eraTag: string;
+  episodes: Episode[];
+}
+
+function getYearFromDate(pubDate?: string): string {
+  if (!pubDate) return 'Archive';
+  const d = new Date(pubDate);
+  const y = d.getFullYear();
+  return Number.isFinite(y) && y > 2000 ? String(y) : 'Archive';
+}
+
+function getEraLabelForYear(year: string): string {
+  const num = parseInt(year, 10);
+  if (!Number.isFinite(num)) return 'Specials';
+  if (num <= 2015) return 'Anthony Era';
+  if (num <= 2021) return 'Kristin Era';
+  return 'Final Era';
+}
+
+/**
+ * Thumb-First 562-Episode Archive:
+ * - Zero top search/dropdown/chip clutter; discovery controls live in a slim docked bottom toolbar
+ *   directly above the mini-player (Search input right above mobile keyboard + Filter sheet + Shuffle)
+ * - Near edge-to-edge rows grouped under sticky Year / Era headers (no outer card padding)
+ * - Right-edge draggable Fast-Scroll Index Rail with floating indicator bubble shifted LEFT of the thumb
+ *   (e.g. `EP 229 · 2016`) and throttled haptic ticks on era boundary crossings
+ */
 export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   episodes,
   loading,
   onOpenEpisode,
+  onPlayTrueRandom,
+  onShowToast,
+  hasMiniPlayer = false,
+  autoFocusSearchToken = 0,
 }) => {
   const {
     currentEpisode,
@@ -55,11 +99,55 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [openMenuEpisodeId, setOpenMenuEpisodeId] = useState<string | null>(null);
 
+  // Discovery State
+  const [search, setSearch] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
+  const [selectedTopic, setSelectedTopic] = useState<string>('all');
+  const [filterType, setFilterType] = useState<ArchiveFilterType>('all');
+  const [selectedEra, setSelectedEra] = useState<ArchiveEra>('all');
+  const [sortBy, setSortBy] = useState<ArchiveSortBy>('newest');
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const sectionRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const railRef = useRef<HTMLDivElement>(null);
+
+  // Fast-Scroll Rail State
+  const [isScrubbingRail, setIsScrubbingRail] = useState(false);
+  const [railBubble, setRailBubble] = useState<{ label: string; yPx: number } | null>(null);
+  const [activeRailKey, setActiveRailKey] = useState<string | null>(null);
+  const lastRailSectionKeyRef = useRef<string | null>(null);
+  const lastRailHapticMsRef = useRef<number>(0);
+
+  // Auto-open bottom search when arriving from Radio's thumb-zone Search CTA
+  useEffect(() => {
+    if (autoFocusSearchToken > 0) {
+      setIsSearchOpen(true);
+      window.setTimeout(() => searchInputRef.current?.focus(), 60);
+    }
+  }, [autoFocusSearchToken]);
+
+  useEffect(() => {
+    if (isSearchOpen) {
+      window.setTimeout(() => searchInputRef.current?.focus(), 40);
+    }
+  }, [isSearchOpen]);
+
+  useEffect(() => {
+    if (!openMenuEpisodeId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuEpisodeId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openMenuEpisodeId]);
+
   const handleDownloadOffline = async (ep: Episode) => {
     if (downloadingEpisodes[ep.id] !== undefined) return;
 
     if (isOfflineSaved(ep.id)) {
       await removeOfflineEpisode(ep.id);
+      onShowToast?.('Removed offline download');
       return;
     }
 
@@ -69,6 +157,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
         setDownloadingEpisodes((prev) => ({ ...prev, [ep.id]: progress }));
       });
       await refreshOfflineIds();
+      onShowToast?.('Downloaded for offline playback');
     } catch (err: any) {
       console.error('Failed to download episode offline:', err);
       setDownloadError(`Could not save offline: ${err.message || 'Network error'}`);
@@ -81,25 +170,6 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
       });
     }
   };
-
-  const [search, setSearch] = useState('');
-  const [selectedTopic, setSelectedTopic] = useState<string>('all');
-  const [selectedGuest, setSelectedGuest] = useState<string>('all');
-  const [filterType, setFilterType] = useState<'all' | 'unplayed' | 'favorites' | 'downloaded' | 'specials'>('all');
-  const [selectedEra, setSelectedEra] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'longest' | 'shortest'>('newest');
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 20;
-
-  // Close open row menu on Escape
-  useEffect(() => {
-    if (!openMenuEpisodeId) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenMenuEpisodeId(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [openMenuEpisodeId]);
 
   // Filter & Sort Pipeline
   const filteredEpisodes = useMemo(() => {
@@ -117,15 +187,7 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     }
 
     if (selectedTopic !== 'all') {
-      result = result.filter((ep) =>
-        episodeMatchesTopic(ep, selectedTopic, selectedGuest)
-      );
-    } else if (selectedGuest !== 'all') {
-      result = result.filter((ep) => {
-        const guests = ep.detectedGuests || [];
-        if (guests.includes(selectedGuest)) return true;
-        return (ep.description || '').toLowerCase().includes(selectedGuest.toLowerCase());
-      });
+      result = result.filter((ep) => episodeMatchesTopic(ep, selectedTopic, 'all'));
     }
 
     if (filterType === 'unplayed') {
@@ -163,7 +225,6 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     episodes,
     search,
     selectedTopic,
-    selectedGuest,
     filterType,
     selectedEra,
     sortBy,
@@ -173,67 +234,163 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
     offlineDownloadedIds,
   ]);
 
-  const totalPages = Math.ceil(filteredEpisodes.length / itemsPerPage);
-  const paginatedEpisodes = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredEpisodes.slice(start, start + itemsPerPage);
-  }, [filteredEpisodes, currentPage, itemsPerPage]);
+  // Group into Year / Era sections (or 50-episode blocks when sorting by duration)
+  const sections = useMemo<ArchiveSection[]>(() => {
+    if (filteredEpisodes.length === 0) return [];
 
-  // Gently pre-warm the top 2 visible episodes on the current page
-  useEffect(() => {
-    if (paginatedEpisodes.length === 0) return;
-    const timer = window.setTimeout(() => {
-      paginatedEpisodes.slice(0, 2).forEach((ep) => {
-        if (ep.audioUrl) {
-          warmEpisode(ep, 0, 'metadata');
-        }
-      });
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [paginatedEpisodes, warmEpisode]);
+    if (sortBy === 'longest' || sortBy === 'shortest') {
+      const grouped: ArchiveSection[] = [];
+      const blockSize = 50;
+      for (let i = 0; i < filteredEpisodes.length; i += blockSize) {
+        const slice = filteredEpisodes.slice(i, i + blockSize);
+        const startRank = i + 1;
+        const endRank = Math.min(filteredEpisodes.length, i + blockSize);
+        grouped.push({
+          key: `block-${startRank}`,
+          label: `${sortBy === 'longest' ? 'Longest' : 'Shortest'} #${startRank}–${endRank}`,
+          railLabel: `#${startRank}`,
+          eraTag: `${slice.length} eps`,
+          episodes: slice,
+        });
+      }
+      return grouped;
+    }
 
-  const hasActiveFilters = Boolean(
-    search.trim() ||
-      selectedTopic !== 'all' ||
-      selectedGuest !== 'all' ||
-      filterType !== 'all' ||
-      selectedEra !== 'all'
-  );
+    const byYear = new Map<string, Episode[]>();
+    for (const ep of filteredEpisodes) {
+      const year = getYearFromDate(ep.pubDate);
+      const list = byYear.get(year);
+      if (list) list.push(ep);
+      else byYear.set(year, [ep]);
+    }
 
-  const handleResetAllFilters = () => {
+    return Array.from(byYear.entries()).map(([year, list]) => ({
+      key: `year-${year}`,
+      label: year,
+      railLabel: year.length === 4 ? `'${year.slice(2)}` : 'SP',
+      eraTag: getEraLabelForYear(year),
+      episodes: list,
+    }));
+  }, [filteredEpisodes, sortBy]);
+
+  const activeFilterCount =
+    (selectedEra !== 'all' ? 1 : 0) +
+    (filterType !== 'all' ? 1 : 0) +
+    (selectedTopic !== 'all' ? 1 : 0) +
+    (sortBy !== 'newest' ? 1 : 0);
+
+  const hasAnyFilterOrSearch = activeFilterCount > 0 || Boolean(search.trim());
+
+  const handleResetAllFilters = useCallback(() => {
     triggerHaptic(8);
     setSearch('');
     setSelectedTopic('all');
-    setSelectedGuest('all');
     setFilterType('all');
     setSelectedEra('all');
     setSortBy('newest');
-    setCurrentPage(1);
     setOpenMenuEpisodeId(null);
+  }, []);
+
+  // Fast-scroll rail pointer scrubber
+  const scrubRailToClientY = useCallback(
+    (clientY: number) => {
+      const rail = railRef.current;
+      if (!rail || sections.length === 0) return;
+      const rect = rail.getBoundingClientRect();
+      if (rect.height <= 0) return;
+
+      const ratio = Math.max(0, Math.min(0.999, (clientY - rect.top) / rect.height));
+      const sectionIdx = Math.min(sections.length - 1, Math.floor(ratio * sections.length));
+      const section = sections[sectionIdx];
+      const intraSectionRatio = ratio * sections.length - sectionIdx;
+      const epIdx = Math.min(
+        section.episodes.length - 1,
+        Math.floor(intraSectionRatio * section.episodes.length)
+      );
+      const sampleEp = section.episodes[epIdx] || section.episodes[0];
+
+      const epTag = sampleEp?.episodeNumber ? `EP ${sampleEp.episodeNumber}` : 'SPEC';
+      const yearStr = getYearFromDate(sampleEp?.pubDate);
+      const bubbleLabel =
+        sortBy === 'longest' || sortBy === 'shortest'
+          ? `${epTag} · ${section.railLabel}`
+          : `${epTag} · ${yearStr}`;
+
+      const clampedY = Math.max(rect.top + 16, Math.min(rect.bottom - 16, clientY));
+      setRailBubble({ label: bubbleLabel, yPx: clampedY });
+      setActiveRailKey(section.key);
+
+      // Throttled haptic tick when crossing era/year boundaries
+      if (lastRailSectionKeyRef.current !== section.key) {
+        lastRailSectionKeyRef.current = section.key;
+        const now = Date.now();
+        if (now - lastRailHapticMsRef.current >= 75) {
+          lastRailHapticMsRef.current = now;
+          triggerHaptic(6);
+        }
+      }
+
+      const sectionEl = sectionRefs.current.get(section.key);
+      if (sectionEl) {
+        const elRect = sectionEl.getBoundingClientRect();
+        const sectionTopDoc = elRect.top + window.scrollY;
+        const targetScrollY = Math.max(
+          0,
+          sectionTopDoc + intraSectionRatio * Math.max(0, sectionEl.offsetHeight - 160) - 8
+        );
+        window.scrollTo({ top: targetScrollY, behavior: 'auto' });
+      }
+    },
+    [sections, sortBy]
+  );
+
+  const handleRailPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setIsScrubbingRail(true);
+    scrubRailToClientY(e.clientY);
+  };
+
+  const handleRailPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isScrubbingRail) return;
+    scrubRailToClientY(e.clientY);
+  };
+
+  const handleRailPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isScrubbingRail) return;
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {}
+    setIsScrubbingRail(false);
+    setRailBubble(null);
+    lastRailSectionKeyRef.current = null;
   };
 
   const totalCount = episodes.length || 562;
+  const activeTopicObj = SHOW_NOTES_TOPICS.find((t) => t.id === selectedTopic);
+  const filterTransitionKey = `${selectedEra}-${sortBy}-${filterType}-${selectedTopic}`;
+  const enableRowLayoutReflow = filteredEpisodes.length <= 36;
 
   return (
-    <div className="space-y-4 select-none relative pb-4">
-      {/* 1. CLEAN HEADER */}
-      <div className="flex items-baseline justify-between gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h2 className="text-2xl font-bold tracking-tight text-white">Archive</h2>
-          <span className="text-xs text-zinc-500 font-medium tabular-nums">
-            {hasActiveFilters
-              ? `${filteredEpisodes.length} of ${totalCount} episodes`
+    <div className="select-none relative pb-20">
+      {/* 1. Ultra-Lean Archive Header (Discovery controls moved to lower thumb toolbar) */}
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-0 pb-3">
+        <div className="flex items-baseline gap-2.5 min-w-0">
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">Archive</h1>
+          <span className="text-xs text-neutral-500 font-semibold tabular-nums truncate">
+            {hasAnyFilterOrSearch
+              ? `${filteredEpisodes.length} of ${totalCount}`
               : `${totalCount} episodes`}
           </span>
         </div>
 
-        {hasActiveFilters && (
+        {hasAnyFilterOrSearch && (
           <motion.button
             type="button"
             whileTap={{ scale: 0.94 }}
             transition={SPRING_TAP}
             onClick={handleResetAllFilters}
-            className="text-[#FACC15] text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer"
+            className="min-h-[36px] px-2.5 rounded-lg bg-[#0E0E0E] border border-[#1F1F22] text-[#FFD400] text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Reset</span>
@@ -241,240 +398,390 @@ export const EpisodeArchive: React.FC<EpisodeArchiveProps> = ({
         )}
       </div>
 
-      {/* 2. SEARCH BAR DIRECTLY BENEATH HEADER */}
-      <div className="space-y-3">
-        <div className="relative flex items-center bg-black border border-[#1F1F22] rounded-xl px-3.5 py-2.5 focus-within:border-white/25 transition-colors">
-          <Search className="w-4 h-4 text-zinc-500 shrink-0 mr-2.5" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="Search episodes or show notes..."
-            className="w-full bg-transparent text-sm text-white placeholder-zinc-500 font-sans focus:outline-none"
-          />
-          {search && (
+      {/* Compact Active Filter Readout Strip (only visible when filters are active) */}
+      {(activeFilterCount > 0 || search.trim()) && (
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-4 sm:px-0 pb-3">
+          {search.trim() && (
             <button
               type="button"
-              onClick={() => {
-                setSearch('');
-                setCurrentPage(1);
-              }}
-              className="p-1 text-zinc-400 hover:text-white cursor-pointer shrink-0"
-              title="Clear search"
-              aria-label="Clear search"
+              onClick={() => setSearch('')}
+              className="min-h-[32px] px-2.5 rounded-lg bg-[#161616] border border-[#FFD400]/45 text-[#FFD400] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <span>“{search.trim()}”</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          {selectedEra !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setSelectedEra('all')}
+              className="min-h-[32px] px-2.5 rounded-lg bg-[#161616] border border-[#242428] text-neutral-200 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <span>
+                {selectedEra === 'anthony'
+                  ? 'Anthony Era'
+                  : selectedEra === 'kristin'
+                  ? 'Kristin Era'
+                  : 'Final Era'}
+              </span>
+              <X className="w-3 h-3 text-neutral-400" />
+            </button>
+          )}
+          {filterType !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setFilterType('all')}
+              className="min-h-[32px] px-2.5 rounded-lg bg-[#161616] border border-[#242428] text-neutral-200 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer capitalize"
+            >
+              <span>{filterType}</span>
+              <X className="w-3 h-3 text-neutral-400" />
+            </button>
+          )}
+          {activeTopicObj && (
+            <button
+              type="button"
+              onClick={() => setSelectedTopic('all')}
+              className="min-h-[32px] px-2.5 rounded-lg bg-[#161616] border border-[#242428] text-neutral-200 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <span>{activeTopicObj.shortLabel}</span>
+              <X className="w-3 h-3 text-neutral-400" />
+            </button>
+          )}
+          {sortBy !== 'newest' && (
+            <button
+              type="button"
+              onClick={() => setSortBy('newest')}
+              className="min-h-[32px] px-2.5 rounded-lg bg-[#161616] border border-[#242428] text-neutral-200 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer capitalize"
+            >
+              <span>Sort: {sortBy}</span>
+              <X className="w-3 h-3 text-neutral-400" />
             </button>
           )}
         </div>
-
-        {/* 3. COMPACT HORIZONTAL DARK SURFACE CONTROLS */}
-        <div
-          data-no-swipe="true"
-          className="flex items-center gap-2 overflow-x-auto no-scrollbar"
-        >
-          {/* Era Filter */}
-          <div className="relative shrink-0">
-            <select
-              value={selectedEra}
-              onChange={(e) => {
-                setSelectedEra(e.target.value);
-                setCurrentPage(1);
-              }}
-              aria-label="Filter by era"
-              className="bg-black hover:bg-[#0A0A0A] text-white border border-[#1F1F22] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
-            >
-              <option value="all" className="bg-black text-white">All Eras</option>
-              <option value="anthony" className="bg-black text-white">Anthony Era (1–177)</option>
-              <option value="kristin" className="bg-black text-white">Kristin Era (178–499)</option>
-              <option value="finale" className="bg-black text-white">Final Era (500+)</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-
-          {/* Sort Filter */}
-          <div className="relative shrink-0">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              aria-label="Sort episodes"
-              className="bg-black hover:bg-[#0A0A0A] text-white border border-[#1F1F22] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
-            >
-              <option value="newest" className="bg-black text-white">Newest First</option>
-              <option value="oldest" className="bg-black text-white">Oldest First</option>
-              <option value="longest" className="bg-black text-white">Longest First</option>
-              <option value="shortest" className="bg-black text-white">Shortest First</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-
-          {/* Status Filter */}
-          <div className="relative shrink-0">
-            <select
-              value={filterType}
-              onChange={(e) => {
-                setFilterType(e.target.value as any);
-                setCurrentPage(1);
-              }}
-              aria-label="Filter by status"
-              className="bg-black hover:bg-[#0A0A0A] text-white border border-[#1F1F22] text-xs font-medium py-2 pl-3 pr-8 rounded-xl appearance-none cursor-pointer focus:outline-none focus:border-white/25 transition-colors"
-            >
-              <option value="all" className="bg-black text-white">Filter: All</option>
-              <option value="unplayed" className="bg-black text-white">Unplayed</option>
-              <option value="favorites" className="bg-black text-white">Favourites</option>
-              <option value="downloaded" className="bg-black text-white">Downloaded</option>
-              <option value="specials" className="bg-black text-white">Specials</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-
-        {/* 4. EMOJI-FREE TOPIC CHIPS */}
-        <div
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
-        >
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            transition={SPRING_TAP}
-            onClick={() => {
-              triggerHaptic(6);
-              setSelectedTopic('all');
-              setCurrentPage(1);
-            }}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors cursor-pointer border ${
-              selectedTopic === 'all'
-                ? 'bg-[#FACC15] text-black border-[#FACC15]'
-                : 'bg-black text-zinc-400 hover:text-white border-[#1F1F22]'
-            }`}
-          >
-            All Topics
-          </motion.button>
-          {SHOW_NOTES_TOPICS.slice(0, 8).map((top) => {
-            const isSelected = selectedTopic === top.id;
-            return (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                transition={SPRING_TAP}
-                key={top.id}
-                onClick={() => {
-                  triggerHaptic(6);
-                  setSelectedTopic(top.id);
-                  setCurrentPage(1);
-                }}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors cursor-pointer border ${
-                  isSelected
-                    ? 'bg-[#FACC15] text-black border-[#FACC15]'
-                    : 'bg-black text-zinc-400 hover:text-white border-[#1F1F22]'
-                }`}
-              >
-                {top.shortLabel}
-              </motion.button>
-            );
-          })}
-        </div>
-      </div>
+      )}
 
       {downloadError && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F22] text-xs text-zinc-300">
+        <div className="mx-4 sm:mx-0 mb-3 px-3.5 py-2.5 rounded-xl bg-[#0E0E0E] border border-[#242428] text-xs text-neutral-300">
           {downloadError}
         </div>
       )}
 
-      {/* 5. FLAT HAIRLINE-DIVIDED EPISODE LIST */}
+      {/* 2. Edge-to-Edge Episode List with Sticky Year / Era Headers */}
       {loading ? (
-        <div className="rounded-2xl bg-black border border-[#1F1F22] p-12 text-center text-zinc-400 text-sm">
+        <div className="border-y border-[#1F1F22] bg-black p-12 text-center text-neutral-400 text-sm">
           Loading episodes...
         </div>
-      ) : paginatedEpisodes.length > 0 ? (
-        <div className="rounded-2xl bg-black border border-[#1F1F22] divide-y divide-[#1F1F22]">
-          {paginatedEpisodes.map((episode, idx) => {
-            const isCurrent = currentEpisode?.id === episode.id;
-            const isEpPlaying = isCurrent && isPlaying;
-            const isEpBuffering = isCurrent && isBuffering;
-            const isLastRows = idx >= paginatedEpisodes.length - 3 && paginatedEpisodes.length > 3;
+      ) : sections.length > 0 ? (
+        <motion.div
+          key={filterTransitionKey}
+          initial={{ opacity: 0.72, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: EASE_SNAPPY }}
+          className="relative"
+        >
+          {sections.map((section) => (
+            <section
+              key={section.key}
+              ref={(el) => {
+                if (el) sectionRefs.current.set(section.key, el);
+                else sectionRefs.current.delete(section.key);
+              }}
+              aria-label={section.label}
+              className="relative"
+            >
+              {/* Sticky Era / Year Header (pushes smoothly at top on scroll) */}
+              <div className="sticky top-0 z-20 px-4 sm:px-3 py-2 bg-[#0A0A0A]/94 border-y border-[#1F1F22] flex items-center justify-between gap-2">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-xs font-extrabold tracking-tight text-white font-mono-numbers">
+                    {section.label}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#FFD400]">
+                    {section.eraTag}
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-neutral-500 tabular-nums pr-5 sm:pr-0">
+                  {section.episodes.length} ep{section.episodes.length === 1 ? '' : 's'}
+                </span>
+              </div>
 
-            return (
-              <EpisodeCard
-                key={episode.id}
-                episode={episode}
-                isCurrent={isCurrent}
-                isEpPlaying={isEpPlaying}
-                isEpBuffering={isEpBuffering}
-                favorited={isFavorite(episode.id)}
-                listened={isListened(episode.id)}
-                isOffline={isOfflineSaved(episode.id)}
-                isDownloading={downloadingEpisodes[episode.id] !== undefined}
-                downloadProgress={downloadingEpisodes[episode.id] || 0}
-                isQueued={isInQueue(episode.id)}
-                selectedTopic={selectedTopic}
-                search={search}
-                isFirst={idx === 0}
-                isLast={idx === paginatedEpisodes.length - 1}
-                isMenuOpen={openMenuEpisodeId === episode.id}
-                openMenuUpward={isLastRows}
-                onToggleMenu={() =>
-                  setOpenMenuEpisodeId((prev) => (prev === episode.id ? null : episode.id))
-                }
-                onCloseMenu={() => setOpenMenuEpisodeId(null)}
-                onWarmEpisode={(ep) => warmEpisode(ep, 0, 'auto')}
-                onToggleQueue={(ep) => {
-                  if (isInQueue(ep.id)) {
-                    removeFromQueue(ep.id);
-                  } else {
-                    addToQueue(ep);
-                  }
-                }}
-                onToggleListened={toggleListened}
-                onPlay={() => {
-                  triggerHaptic(10);
-                  if (isCurrent) {
-                    togglePlay();
-                  } else {
-                    playEpisode(episode, 0, 'archive');
-                  }
-                }}
-                onOpenEpisode={onOpenEpisode}
-                onToggleFavorite={toggleFavorite}
-                onDownloadOffline={handleDownloadOffline}
-              />
-            );
-          })}
-        </div>
+              {/* Hairline-Divided Near Edge-to-Edge Rows */}
+              <div className="divide-y divide-[#1F1F22] bg-black">
+                {section.episodes.map((episode, idx) => {
+                  const isCurrent = currentEpisode?.id === episode.id;
+                  const isEpPlaying = isCurrent && isPlaying;
+                  const isEpBuffering = isCurrent && isBuffering;
+                  const isLastRows =
+                    idx >= section.episodes.length - 2 && section.episodes.length > 2;
+
+                  return (
+                    <EpisodeCard
+                      key={episode.id}
+                      episode={episode}
+                      isCurrent={isCurrent}
+                      isEpPlaying={isEpPlaying}
+                      isEpBuffering={isEpBuffering}
+                      favorited={isFavorite(episode.id)}
+                      listened={isListened(episode.id)}
+                      isOffline={isOfflineSaved(episode.id)}
+                      isDownloading={downloadingEpisodes[episode.id] !== undefined}
+                      downloadProgress={downloadingEpisodes[episode.id] || 0}
+                      isQueued={isInQueue(episode.id)}
+                      selectedTopic={selectedTopic}
+                      search={search}
+                      isMenuOpen={openMenuEpisodeId === episode.id}
+                      openMenuUpward={isLastRows}
+                      enableLayout={enableRowLayoutReflow}
+                      onToggleMenu={() =>
+                        setOpenMenuEpisodeId((prev) => (prev === episode.id ? null : episode.id))
+                      }
+                      onCloseMenu={() => setOpenMenuEpisodeId(null)}
+                      onWarmEpisode={(ep) => warmEpisode(ep, 0, 'auto')}
+                      onToggleQueue={(ep) => {
+                        if (isInQueue(ep.id)) removeFromQueue(ep.id);
+                        else addToQueue(ep);
+                      }}
+                      onToggleListened={toggleListened}
+                      onPlay={() => {
+                        triggerHaptic(10);
+                        if (isCurrent) togglePlay();
+                        else playEpisode(episode, 0, 'archive');
+                      }}
+                      onOpenEpisode={onOpenEpisode}
+                      onToggleFavorite={toggleFavorite}
+                      onDownloadOffline={handleDownloadOffline}
+                      onShowToast={onShowToast}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </motion.div>
       ) : (
-        <div className="bg-black border border-[#1F1F22] rounded-2xl p-8 text-center text-zinc-400">
-          <p className="text-sm font-semibold text-white mb-1">No matching episodes</p>
-          <p className="text-xs text-zinc-400">
-            Try another search term or reset your filters.
+        <div className="mx-4 sm:mx-0 bg-[#0E0E0E] border border-[#1F1F22] rounded-2xl p-8 text-center text-neutral-400">
+          <p className="text-sm font-bold text-white mb-1">No matching episodes</p>
+          <p className="text-xs text-neutral-400">
+            Try another keyword or clear your active filters.
           </p>
           <motion.button
             type="button"
             whileTap={{ scale: 0.94 }}
             transition={SPRING_TAP}
             onClick={handleResetAllFilters}
-            className="mt-4 px-4 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer bg-[#FACC15] text-black"
+            className="mt-4 min-h-[44px] px-5 text-xs font-extrabold rounded-xl transition-colors cursor-pointer bg-[#FFD400] text-black"
           >
             Reset Filters
           </motion.button>
         </div>
       )}
 
-      {/* 6. PAGINATION */}
-      {totalPages > 1 && (
-        <EpisodePagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onPageChange={(page) => {
-            setCurrentPage(page);
-            setOpenMenuEpisodeId(null);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        />
+      {/* 3. Right-Edge Draggable Fast-Scroll Index Rail (Year / Era or 50-Ep Blocks) */}
+      {sections.length >= 3 && !isSearchOpen && (
+        <div
+          ref={railRef}
+          onPointerDown={handleRailPointerDown}
+          onPointerMove={handleRailPointerMove}
+          onPointerUp={handleRailPointerUp}
+          onPointerCancel={handleRailPointerUp}
+          role="slider"
+          aria-label="Fast scroll by year"
+          aria-valuemin={1}
+          aria-valuemax={sections.length}
+          aria-valuenow={
+            Math.max(
+              1,
+              sections.findIndex((s) => s.key === activeRailKey) + 1
+            )
+          }
+          className="fixed right-0.5 top-[15dvh] bottom-[calc(200px+env(safe-area-inset-bottom))] z-30 w-7 flex flex-col items-center justify-between py-2 rounded-full bg-[#0A0A0A]/85 border border-[#1F1F22] touch-none select-none cursor-ns-resize"
+        >
+          {sections.map((section) => {
+            const active = isScrubbingRail && activeRailKey === section.key;
+            return (
+              <span
+                key={section.key}
+                className={`text-[9px] font-extrabold font-mono-numbers leading-none transition-colors ${
+                  active ? 'text-[#FFD400] scale-110' : 'text-neutral-500'
+                }`}
+              >
+                {section.railLabel}
+              </span>
+            );
+          })}
+        </div>
       )}
+
+      {/* Floating Indicator Bubble Shifted LEFT of the Thumb (never under finger) */}
+      <AnimatePresence>
+        {isScrubbingRail && railBubble && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, x: 8 }}
+            animate={{ opacity: 1, scale: 1, x: 0 }}
+            exit={{ opacity: 0, scale: 0.9, x: 8 }}
+            transition={{ duration: 0.1 }}
+            style={{ top: railBubble.yPx }}
+            className="fixed right-12 -translate-y-1/2 z-50 px-3.5 py-2 rounded-xl bg-[#FFD400] text-black font-extrabold text-xs font-mono-numbers tracking-tight shadow-2xl pointer-events-none whitespace-nowrap will-change-transform"
+          >
+            {railBubble.label}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 4. Docked Bottom Thumb Toolbar (Search + Filter Badge + Shuffle) Directly Above Mini-Player */}
+      <div
+        className={`fixed inset-x-0 z-30 px-4 pointer-events-none ${
+          isSearchOpen
+            ? 'bottom-[calc(12px+env(safe-area-inset-bottom))] z-[65]'
+            : hasMiniPlayer
+            ? 'bottom-[calc(134px+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(76px+env(safe-area-inset-bottom))]'
+        }`}
+      >
+        <div className="max-w-4xl mx-auto pointer-events-auto">
+          <AnimatePresence mode="wait" initial={false}>
+            {isSearchOpen ? (
+              <motion.div
+                key="archive-search-input"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 12 }}
+                transition={{ duration: 0.16, ease: EASE_SNAPPY }}
+                className="flex items-center gap-2 p-1.5 rounded-2xl bg-[#0A0A0A]/94 border border-[#FFD400]/65 shadow-2xl"
+              >
+                <div className="flex-1 flex items-center gap-2 pl-2.5">
+                  <Search className="w-4 h-4 text-[#FFD400] shrink-0" />
+                  <input
+                    ref={searchInputRef}
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search title, episode #, or show notes..."
+                    aria-label="Search Archive Episodes"
+                    className="w-full min-h-[40px] bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch('');
+                        searchInputRef.current?.focus();
+                      }}
+                      className="w-9 h-9 rounded-lg text-neutral-400 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={SPRING_TAP}
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setIsSearchOpen(false);
+                  }}
+                  className="min-h-[44px] px-3.5 rounded-xl bg-[#161616] border border-[#242428] text-xs font-bold text-white cursor-pointer shrink-0"
+                >
+                  Done
+                </motion.button>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="archive-thumb-bar"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 10 }}
+                transition={{ duration: 0.16, ease: EASE_SNAPPY }}
+                className="flex items-center gap-2"
+              >
+                {/* Search Trigger */}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_TAP}
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setIsSearchOpen(true);
+                  }}
+                  className="flex-1 min-h-[46px] px-3.5 rounded-xl bg-[#0A0A0A]/94 border border-[#242428] hover:border-[#34343A] text-left flex items-center gap-2.5 text-xs font-semibold cursor-pointer shadow-lg will-change-transform"
+                  aria-label="Open Archive Search"
+                >
+                  <Search className="w-4 h-4 text-[#FFD400] shrink-0" />
+                  <span
+                    className={`truncate ${
+                      search.trim() ? 'text-white font-bold' : 'text-neutral-400'
+                    }`}
+                  >
+                    {search.trim() ? `Search: ${search.trim()}` : 'Search episodes or bits...'}
+                  </span>
+                </motion.button>
+
+                {/* Filter Bottom Sheet Trigger with Active Count Badge */}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={SPRING_TAP}
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setIsFilterSheetOpen(true);
+                  }}
+                  className={`min-h-[46px] px-3.5 rounded-xl border inline-flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0 shadow-lg will-change-transform ${
+                    activeFilterCount > 0
+                      ? 'bg-[#161616] border-[#FFD400] text-white'
+                      : 'bg-[#0A0A0A]/94 border-[#242428] text-neutral-200 hover:text-white'
+                  }`}
+                  aria-label="Open Filter and Sort Sheet"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-[#FFD400]" />
+                  <span>Filter</span>
+                  {activeFilterCount > 0 && (
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FFD400] text-black text-[10px] font-extrabold tabular-nums flex items-center justify-center">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </motion.button>
+
+                {/* Contextual Shuffle Button */}
+                {onPlayTrueRandom && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={SPRING_TAP}
+                    onClick={() => {
+                      triggerHaptic(12);
+                      onPlayTrueRandom();
+                    }}
+                    className="w-[46px] h-[46px] min-w-[46px] min-h-[46px] rounded-xl bg-[#FFD400] hover:bg-[#EAB308] text-black flex items-center justify-center cursor-pointer shrink-0 shadow-lg will-change-transform"
+                    aria-label="Shuffle Random Episode"
+                    title="Shuffle Random Episode"
+                  >
+                    <Shuffle className="w-4 h-4 stroke-[2.5]" />
+                  </motion.button>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* 5. Multi-Detent Draggable Filter Bottom Sheet */}
+      <ArchiveFilterSheet
+        isOpen={isFilterSheetOpen}
+        onClose={() => setIsFilterSheetOpen(false)}
+        selectedEra={selectedEra}
+        onChangeEra={setSelectedEra}
+        sortBy={sortBy}
+        onChangeSort={setSortBy}
+        filterType={filterType}
+        onChangeFilterType={setFilterType}
+        selectedTopic={selectedTopic}
+        onChangeTopic={setSelectedTopic}
+        activeFilterCount={activeFilterCount}
+        resultCount={filteredEpisodes.length}
+        onResetAll={handleResetAllFilters}
+      />
     </div>
   );
 };

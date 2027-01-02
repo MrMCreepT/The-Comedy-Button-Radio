@@ -76,7 +76,7 @@ class AudioEffectsEngine {
    * Returns true if the audio element's source can safely feed Web Audio without CORS zero-tainting.
    */
   public canProcessElement(audioElement: HTMLAudioElement): boolean {
-    const src = audioElement.currentSrc || audioElement.src || '';
+    const src = audioElement.getAttribute('src') || audioElement.src || audioElement.currentSrc || '';
     if (!src) return audioElement.crossOrigin === 'anonymous';
     if (src.startsWith('blob:') || src.startsWith('data:')) return true;
     try {

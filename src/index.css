@@ -1,17 +1,36 @@
 @import "tailwindcss";
 
+:root {
+  --cb-bg: #000000;
+  --cb-surface: #0e0e0e;
+  --cb-surface-elevated: #161616;
+  --cb-border: #1f1f22;
+  --cb-chrome: rgba(10, 10, 10, 0.94);
+  --cb-yellow: #ffd400;
+}
+
 @layer base {
-  html, body {
+  html,
+  body {
     overflow-x: hidden;
     max-width: 100vw;
     width: 100%;
+    min-height: 100dvh;
     background-color: #000000;
     color: #ffffff;
+    overscroll-behavior: contain;
+    -webkit-tap-highlight-color: transparent;
   }
+
   body {
     font-family: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  #root {
+    min-height: 100dvh;
+    background-color: #000000;
   }
 }
 
@@ -33,18 +52,18 @@
 
 /* Clean AMOLED scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
 }
 ::-webkit-scrollbar-track {
   background: #000000;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1F1F22;
+  background: #1f1f22;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #FACC15;
+  background: #ffd400;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -53,6 +72,12 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Fast virtualized-feel rendering for long episode lists */
+.episode-row-contain {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
 }
 
 /* GPU-only Equalizer animations (transform scaleY only, never height) */

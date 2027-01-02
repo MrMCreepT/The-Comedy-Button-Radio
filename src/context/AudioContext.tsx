@@ -273,7 +273,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const playPreviousEpisodeRef = useRef<() => void>(() => {});
   const playNextEpisodeRef = useRef<() => void>(() => {});
-  const transitionToNextEpisodeRef = useRef<(endedEpisode?: Episode | null) => void>(() => {});
+  const transitionToNextEpisodeRef = useRef<(endedEpisode?: Episode | null, isAutoAdvance?: boolean) => void>(() => {});
 
   const { updateMediaSession, updatePositionState } = useMediaSession({
     audioRef,
@@ -467,19 +467,22 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [releaseAudioElement]
   );
 
-  // Seamless user-gesture-safe swap from direct CDN stream onto a CORS-enabled proxied stream for Web Audio DSP
+  // Seamless user-gesture-safe swap from direct CDN stream onto a same-origin proxied stream for Web Audio DSP
   const enableDspStream = useCallback(() => {
-    const oldAudio = audioRef.current;
+    const audio = audioRef.current;
     const ep = currentEpisodeRef.current;
-    if (!oldAudio || !ep || !ep.audioUrl) return;
+    if (!audio || !ep || !ep.audioUrl) return;
 
     // On native mobile builds without a local Express server, keep direct playback uninterrupted
     if (isNativeMobileApp()) {
       return;
     }
 
-    const currentPos = Number.isFinite(oldAudio.currentTime) ? Math.max(0, oldAudio.currentTime) : 0;
-    const wasPlaying = !oldAudio.paused || isPlayingRef.current;
+    // Synchronously mark DSP active before async callbacks fire
+    anyDspEnabledRef.current = true;
+
+    const currentPos = Number.isFinite(audio.currentTime) ? Math.max(0, audio.currentTime) : 0;
+    const wasPlaying = !audio.paused || isPlayingRef.current;
 
     const seqId = ++loadSequenceRef.current;
     autoplayPendingRef.current = wasPlaying;
@@ -489,30 +492,35 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setIsBuffering(true);
     }
 
-    const fresh = replaceWithFreshAudioElement({ crossOriginAnonymous: true });
-    if (!fresh) return;
+    // IMPORTANT: Do NOT set crossOrigin="anonymous" on same-origin `/api/audio-proxy` requests!
+    // Setting crossOrigin="anonymous" forces credentials:"omit", which strips session cookies on
+    // authenticated preview/Cloud Run hosts and causes a 302/401 error.
+    // Same-origin requests without crossOrigin send cookies AND return a non-tainted `basic`
+    // response that Web Audio API (`createMediaElementSource`) processes cleanly.
+    audio.removeAttribute('crossOrigin');
 
-    const roundedPos = Math.floor(currentPos);
-    const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(ep.audioUrl)}${roundedPos > 0 ? `#t=${roundedPos}` : ''}`;
+    const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(ep.audioUrl)}`;
 
     let seekApplied = false;
     const applyPosAndPlay = () => {
-      if (loadSequenceRef.current !== seqId || audioRef.current !== fresh) return;
+      if (loadSequenceRef.current !== seqId || audioRef.current !== audio) return;
       if (currentPos > 0 && !seekApplied) {
         seekApplied = true;
-        const dur = fresh.duration;
+        const dur = audio.duration;
         const maxSeek = Number.isFinite(dur) && dur > 5 ? Math.max(0, dur - 2) : currentPos;
         const target = Math.min(currentPos, maxSeek);
-        if (Math.abs(fresh.currentTime - target) > 2) {
+        if (Math.abs(audio.currentTime - target) > 2) {
           try {
-            fresh.currentTime = target;
+            audio.currentTime = target;
           } catch {}
         }
       }
-      audioEffects.init(fresh);
+      audio.playbackRate = playbackRateRef.current;
+      audio.volume = isMutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current * fadeGainRef.current));
+      audioEffects.init(audio);
       audioEffects.resume();
-      if (wasPlaying && autoplayPendingRef.current && fresh.paused) {
-        fresh.play().catch((err) => {
+      if (wasPlaying && autoplayPendingRef.current && audio.paused) {
+        audio.play().catch((err) => {
           if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError') {
             autoplayPendingRef.current = false;
             setIsPlaying(false);
@@ -522,16 +530,18 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     };
 
-    fresh.addEventListener('loadedmetadata', applyPosAndPlay, { once: true });
-    fresh.addEventListener('canplay', applyPosAndPlay, { once: true });
+    audio.addEventListener('loadedmetadata', applyPosAndPlay, { once: true });
+    audio.addEventListener('canplay', applyPosAndPlay, { once: true });
 
     try {
-      fresh.src = proxyUrl;
-      // Attach DSP graph synchronously inside the user gesture on the new CORS-safe element
-      audioEffects.init(fresh);
+      audio.preload = 'auto';
+      audio.src = proxyUrl;
+      audio.load();
+      // Attach DSP graph synchronously inside the user gesture on the same-origin proxied stream
+      audioEffects.init(audio);
       audioEffects.resume();
       if (wasPlaying) {
-        const p = fresh.play();
+        const p = audio.play();
         if (p && typeof p.then === 'function') {
           p.then(() => {
             if (loadSequenceRef.current === seqId) {
@@ -547,7 +557,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       console.warn('[AudioContext] DSP stream swap note:', err);
     }
-  }, [replaceWithFreshAudioElement]);
+  }, []);
 
   enableDspStreamRef.current = enableDspStream;
 
@@ -638,11 +648,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     preloadedEpisodeIdRef.current = episode.id;
 
-    if (anyDspEnabledRef.current) {
-      audio.crossOrigin = 'anonymous';
-    } else {
-      audio.removeAttribute('crossOrigin');
-    }
+    // Never set crossOrigin="anonymous" on same-origin /api/audio-proxy URLs (preserves auth cookies)
+    audio.removeAttribute('crossOrigin');
 
     const preloadUrl = buildStreamUrl(episode, safeOffset);
 
@@ -675,7 +682,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const loadAndPlayEpisode = useCallback((
     episode: Episode,
     startOffsetSeconds: number,
-    targetMode: 'radio' | 'archive'
+    targetMode: 'radio' | 'archive',
+    isAutoAdvance: boolean = false
   ) => {
     if (!audioRef.current || !episode || !episode.audioUrl) return;
 
@@ -697,8 +705,15 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ? Math.max(0, startOffsetSeconds)
       : 0;
 
-    // Check if this episode is already fully pre-buffered in the background pool for 0ms gapless handoff
-    const warmEntry = !anyDspEnabledRef.current ? warmPoolRef.current.get(episode.id) : undefined;
+    // CRITICAL FOR LOCK-SCREEN PLAYBACK (iOS Safari / Android Chrome PWA):
+    // Mobile OS audio policies strictly forbid starting a brand-new HTMLAudioElement while the
+    // screen is locked or during background auto-advance (no fresh user gesture).
+    // Therefore, during auto-advance or when document.hidden, ALWAYS reuse the existing
+    // gesture-blessed audioRef.current element instead of promoting a detached warmPool element.
+    const isBackgroundTransition = isAutoAdvance || (typeof document !== 'undefined' && document.hidden);
+    const warmEntry = !isBackgroundTransition && !anyDspEnabledRef.current
+      ? warmPoolRef.current.get(episode.id)
+      : undefined;
     let isPreloadedMatch = false;
 
     if (warmEntry && !warmEntry.audio.error && warmEntry.audio.src && attachAudioElementRef.current) {
@@ -718,15 +733,16 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       preloadedEpisodeIdRef.current = null;
       isPreloadedMatch = true;
     } else {
-      // Cancel all background warm connections so the clicked episode gets full bandwidth immediately
+      // Cancel all background warm connections so the active episode gets full bandwidth immediately
       clearWarmPool();
-      isPreloadedMatch = preloadedEpisodeIdRef.current === episode.id && Boolean(audioRef.current.src);
+      isPreloadedMatch = !isBackgroundTransition && preloadedEpisodeIdRef.current === episode.id && Boolean(audioRef.current.src);
       preloadedEpisodeIdRef.current = null;
     }
 
     // If DSP is OFF and the current <audio> element was previously bound to Web Audio,
-    // swap to a fresh unbound <audio> element so direct non-CORS CDN streaming never gets zero-muted.
-    if (!isPreloadedMatch && !anyDspEnabledRef.current && audioEffects.isElementBound(audioRef.current)) {
+    // swap to a fresh unbound <audio> element only during interactive foreground transitions
+    // (never swap elements while locked in background, which breaks iOS/Android background playback).
+    if (!isBackgroundTransition && !isPreloadedMatch && !anyDspEnabledRef.current && audioEffects.isElementBound(audioRef.current)) {
       replaceWithFreshAudioElement({ crossOriginAnonymous: false });
     }
 
@@ -810,7 +826,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 setIsBuffering(false);
               }
             }).catch((err) => {
-              if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError') {
+              const isHidden = typeof document !== 'undefined' && document.hidden;
+              if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError' && !isHidden) {
                 autoplayPendingRef.current = false;
                 setIsPlaying(false);
                 setIsBuffering(false);
@@ -836,22 +853,25 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         audio.addEventListener('canplay', ensurePlayOnReady, { once: true });
       }
     } else {
-      if (anyDspEnabledRef.current) {
-        audio.crossOrigin = 'anonymous';
-      } else {
-        audio.removeAttribute('crossOrigin');
-      }
+      // Same-origin /api/audio-proxy requests must NOT set crossOrigin="anonymous" so browser
+      // auth cookies are included while still returning a non-tainted same-origin Web Audio stream.
+      audio.removeAttribute('crossOrigin');
 
       const urlToPlay = buildStreamUrl(episode, safeOffset);
 
-      audio.addEventListener('loadedmetadata', applySeekAndSettings, { once: true });
+      audio.addEventListener('loadedmetadata', isBackgroundTransition ? ensurePlayOnReady : applySeekAndSettings, { once: true });
       audio.addEventListener('loadeddata', ensurePlayOnReady, { once: true });
       audio.addEventListener('canplay', ensurePlayOnReady, { once: true });
 
       try {
-        audio.pause();
+        // Avoid explicit pause() during EOF / locked-screen auto-advance so mobile OS
+        // AVAudioSession / MediaSession never suspends the background audio session between tracks.
+        if (!isBackgroundTransition && !audio.ended) {
+          audio.pause();
+        }
         audio.preload = 'auto';
         audio.src = urlToPlay;
+        audio.load();
         if (anyDspEnabledRef.current && audioEffects.canProcessElement(audio)) {
           audioEffects.unlockContext();
           audioEffects.init(audio);
@@ -884,6 +904,14 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     audio.playbackRate = playbackRateRef.current;
     audio.volume = isMutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current * fadeGainRef.current));
 
+    // Keep OS Media Session continuously marked as 'playing' across track boundaries
+    updateMediaSession(episode, true, queueRef.current.length);
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'playing';
+      } catch {}
+    }
+
     // Immediate synchronous play call preserves browser user-gesture / background transition chain
     try {
       const p = audio.play();
@@ -895,8 +923,10 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             setIsBuffering(false);
           }
         }).catch((err) => {
-          // If aborted/interrupted during load or seek, loadeddata/canplay handler will retry once buffered
-          if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError') {
+          // If aborted/interrupted during load or seek, loadeddata/canplay handler will retry once buffered.
+          // If hidden/locked, keep autoplayPendingRef true so canplay/visibilitychange can still kick in.
+          const isHidden = typeof document !== 'undefined' && document.hidden;
+          if (loadSequenceRef.current === seqId && err?.name === 'NotAllowedError' && !isHidden) {
             autoplayPendingRef.current = false;
             setIsPlaying(false);
             setIsBuffering(false);
@@ -908,7 +938,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       console.warn('audio.play() synchronous exception caught:', err);
     }
 
-    updateMediaSession(episode, true, queueRef.current.length);
     try {
       castService.loadMediaOnCast(episode, safeOffset, true);
     } catch (err) {
@@ -1005,8 +1034,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   resolveUpcomingEpisodeRef.current = resolveUpcomingEpisode;
   markEpisodeCompletedRef.current = markEpisodeCompleted;
 
-  // Transition to next episode (synchronous, zero-gap pre-buffered handoff for screen-off mobile playback)
-  const transitionToNextEpisode = useCallback((endedEpisode?: Episode | null) => {
+  // Transition to next episode (synchronous, same-element handoff for lock-screen mobile playback)
+  const transitionToNextEpisode = useCallback((endedEpisode?: Episode | null, isAutoAdvance: boolean = false) => {
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -1020,7 +1049,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch {}
       if (nextQueued) {
         const resumeAt = getEpisodeResumePointSync(nextQueued.id) || 0;
-        loadAndPlayEpisode(nextQueued, resumeAt, 'archive');
+        loadAndPlayEpisode(nextQueued, resumeAt, 'archive', isAutoAdvance);
         return;
       }
     }
@@ -1051,7 +1080,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             }
           }
 
-          loadAndPlayEpisode(nextEpisode, offset, 'radio');
+          loadAndPlayEpisode(nextEpisode, offset, 'radio', isAutoAdvance);
         } catch (err) {
           console.error('Failed to compute next radio episode on air:', err);
         }
@@ -1064,7 +1093,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const nextEpisode = pool[nextIndex];
 
         if (nextEpisode) {
-          loadAndPlayEpisode(nextEpisode, 0, 'archive');
+          loadAndPlayEpisode(nextEpisode, 0, 'archive', isAutoAdvance);
         }
       }
     };
@@ -1200,6 +1229,10 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const handlePlay = () => {
         if (audioRef.current !== audio) return;
         setIsPlaying(true);
+        if (anyDspEnabledRef.current && audioEffects.canProcessElement(audio)) {
+          audioEffects.init(audio);
+          audioEffects.resume();
+        }
         if (audio.readyState < 2) {
           setIsBuffering(true);
         }
@@ -1213,6 +1246,9 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         autoplayPendingRef.current = false;
         setIsPlaying(true);
         setIsBuffering(false);
+        if (anyDspEnabledRef.current && audioEffects.canProcessElement(audio)) {
+          audioEffects.resume();
+        }
         const activeEp = currentEpisodeRef.current;
         if (activeEp) {
           updateMediaSession(activeEp, true, queueRef.current.length);
@@ -1266,7 +1302,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           markEpisodeCompletedRef.current(finishedEpisode);
         }
 
-        transitionToNextEpisodeRef.current(finishedEpisode);
+        // Pass isAutoAdvance=true so background/lock-screen transitions keep the blessed audio element
+        transitionToNextEpisodeRef.current(finishedEpisode, true);
 
         if (onEndedCallbackRef.current) {
           try {
@@ -1387,8 +1424,23 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     audioRef.current = initialAudio;
     detachCurrentAudioRef.current = attachAudioElement(initialAudio);
 
-    // Visibility change / Pagehide: save resume point when user leaves or closes tab
+    // Visibility change / Pagehide: save resume point when leaving & resume pending playback on wake
     const handleVisibilityOrPageHide = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        autoplayPendingRef.current &&
+        audioRef.current &&
+        audioRef.current.paused &&
+        currentEpisodeRef.current
+      ) {
+        audioRef.current.play().then(() => {
+          autoplayPendingRef.current = false;
+          setIsPlaying(true);
+          setIsBuffering(false);
+        }).catch(() => {});
+        return;
+      }
+
       if (
         playModeRef.current === 'archive' &&
         currentEpisodeRef.current &&

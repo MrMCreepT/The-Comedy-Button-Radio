@@ -196,7 +196,7 @@ export const CastReceiverScreen: React.FC<CastReceiverScreenProps> = ({ isOpen =
 
           {/* High-contrast synchronized show notes ticker */}
           {currentEpisode?.description && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-black border border-[#1F1F22] text-zinc-300 text-xs sm:text-sm leading-relaxed max-h-36 overflow-y-auto backdrop-blur-md shadow-inner text-left">
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#0E0E0E] border border-[#1F1F22] text-zinc-300 text-xs sm:text-sm leading-relaxed max-h-36 overflow-y-auto text-left">
               {currentEpisode.description.replace(/<[^>]*>?/gm, '')}
             </div>
           )}

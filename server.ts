@@ -1180,7 +1180,38 @@ app.get("/api/audio/slice", async (req, res) => {
 const resolvedAudioUrlCache = new Map<string, { finalUrl: string; expiresAt: number }>();
 const AUDIO_REDIRECT_CACHE_TTL_MS = 15 * 60 * 1000;
 
-// Audio proxy endpoint to stream audio without buffering 100MB into memory
+// Audio proxy endpoint to stream audio in <=2 MiB Range chunks (stays well under Cloud Run's 32 MiB response limit)
+const MAX_PROXY_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MiB per chunk
+
+function normalizeProxyRangeHeader(rawRange?: string): string {
+  if (!rawRange || !rawRange.startsWith("bytes=")) {
+    return `bytes=0-${MAX_PROXY_CHUNK_BYTES - 1}`;
+  }
+  const spec = rawRange.slice("bytes=".length).split(",")[0].trim();
+  const match = /^(\d*)-(\d*)$/.exec(spec);
+  if (!match) {
+    return `bytes=0-${MAX_PROXY_CHUNK_BYTES - 1}`;
+  }
+  const [, startStr, endStr] = match;
+  // Suffix range like bytes=-4096 causes Libsyn to return 200 (full 50+ MB file); avoid blowing Cloud Run's 32 MiB cap
+  if (!startStr) {
+    return `bytes=0-${MAX_PROXY_CHUNK_BYTES - 1}`;
+  }
+  const start = parseInt(startStr, 10);
+  if (!Number.isFinite(start) || start < 0) {
+    return `bytes=0-${MAX_PROXY_CHUNK_BYTES - 1}`;
+  }
+  const maxEnd = start + MAX_PROXY_CHUNK_BYTES - 1;
+  if (!endStr) {
+    return `bytes=${start}-${maxEnd}`;
+  }
+  const requestedEnd = parseInt(endStr, 10);
+  if (!Number.isFinite(requestedEnd) || requestedEnd < start) {
+    return `bytes=${start}-${maxEnd}`;
+  }
+  return `bytes=${start}-${Math.min(requestedEnd, maxEnd)}`;
+}
+
 app.get("/api/audio-proxy", async (req, res) => {
   const targetUrl = req.query.url;
   if (!targetUrl || typeof targetUrl !== "string") {
@@ -1196,13 +1227,11 @@ app.get("/api/audio-proxy", async (req, res) => {
   res.on("close", handleAbort);
 
   try {
+    const cappedRange = normalizeProxyRangeHeader(req.headers.range);
     const headers: Record<string, string> = {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Range": cappedRange,
     };
-
-    if (req.headers.range) {
-      headers["range"] = req.headers.range;
-    }
 
     const now = Date.now();
     const cachedRedirect = resolvedAudioUrlCache.get(targetUrl);
@@ -1248,6 +1277,8 @@ app.get("/api/audio-proxy", async (req, res) => {
       "te",
       "trailers",
       "content-security-policy",
+      "cross-origin-resource-policy",
+      "x-frame-options",
       "set-cookie",
     ]);
 
@@ -1256,7 +1287,16 @@ app.get("/api/audio-proxy", async (req, res) => {
         res.setHeader(key, value);
       }
     });
+    res.setHeader("Accept-Ranges", fetchRes.headers.get("accept-ranges") || "bytes");
     res.setHeader("Access-Control-Allow-Origin", "*");
+
+    if (req.method === "HEAD") {
+      try {
+        await fetchRes.body?.cancel();
+      } catch {}
+      res.end();
+      return;
+    }
 
     if (fetchRes.body) {
       // Stream directly to client to prevent Node.js heap overflow

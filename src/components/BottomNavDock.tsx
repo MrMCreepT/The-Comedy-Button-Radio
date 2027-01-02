@@ -1,134 +1,104 @@
 import React from 'react';
-import { motion } from 'motion/react';
-import { Radio, Archive, Shuffle, Disc3 } from 'lucide-react';
+import { motion, MotionValue, useTransform } from 'motion/react';
+import { Radio, Archive, Bookmark } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
-import { SPRING_TAP } from './MotionPrimitives';
+import { SPRING_PILL, SPRING_TAP } from './MotionPrimitives';
 
-export type ActiveTab = 'radio' | 'archive' | 'player';
+export type ActiveTab = 'radio' | 'archive' | 'saved';
 
 interface BottomNavDockProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
-  onPlayShuffle: () => void;
-  isPlaying: boolean;
-  hasTrack: boolean;
+  savedCount?: number;
+  playerProgress: MotionValue<number>;
+  isPlayerOpen: boolean;
   className?: string;
 }
 
 /**
- * Solid edge-to-edge native docked bottom tab bar (#000000 with 1px #1F1F22 top border).
+ * Thumb-first 3-tab solid OLED bottom bar (`Radio`, `Archive`, `Saved`).
+ * Smoothly fades out inside the first 25% of the Mini-Player -> Now Playing drag morph.
  */
 export const BottomNavDock: React.FC<BottomNavDockProps> = ({
   activeTab,
   onSelectTab,
-  onPlayShuffle,
-  isPlaying,
-  hasTrack,
+  savedCount = 0,
+  playerProgress,
+  isPlayerOpen,
   className = '',
 }) => {
+  // Fade out completely inside the first 25% of Now Playing sheet travel
+  const navOpacity = useTransform(playerProgress, [0, 0.25], [1, 0]);
+  const navY = useTransform(playerProgress, [0, 0.25], [0, 18]);
+
+  const tabs: Array<{
+    id: ActiveTab;
+    label: string;
+    ariaLabel: string;
+    icon: React.FC<{ className?: string }>;
+    badge?: number;
+  }> = [
+    { id: 'radio', label: 'Radio', ariaLabel: 'Live Radio', icon: Radio },
+    { id: 'archive', label: 'Archive', ariaLabel: 'Episode Archive', icon: Archive },
+    {
+      id: 'saved',
+      label: 'Saved',
+      ariaLabel: 'Saved Episodes and Bits',
+      icon: Bookmark,
+      badge: savedCount > 0 ? savedCount : undefined,
+    },
+  ];
+
   return (
-    <nav
+    <motion.nav
       aria-label="Bottom Navigation"
-      className={`fixed bottom-0 inset-x-0 z-50 bg-black border-t border-[#1F1F22] pb-[env(safe-area-inset-bottom)] select-none ${className}`}
+      style={{ opacity: navOpacity, y: navY }}
+      className={`fixed bottom-0 inset-x-0 z-50 bg-[#0A0A0A] border-t border-[#1F1F22] pb-[env(safe-area-inset-bottom)] select-none will-change-transform ${
+        isPlayerOpen ? 'pointer-events-none' : ''
+      } ${className}`}
     >
-      <div className="max-w-4xl mx-auto h-16 px-2 flex items-center justify-around">
-        {/* 1. Live Radio */}
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.94 }}
-          transition={SPRING_TAP}
-          onClick={() => {
-            triggerHaptic(8);
-            onSelectTab('radio');
-          }}
-          className={`flex-1 h-full min-h-[48px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer will-change-transform ${
-            activeTab === 'radio'
-              ? 'text-[#FACC15]'
-              : 'text-neutral-500 hover:text-neutral-200'
-          }`}
-          aria-label="Live Radio"
-          aria-current={activeTab === 'radio' ? 'page' : undefined}
-        >
-          <Radio className="w-5 h-5" />
-          <span className="text-[11px] font-semibold tracking-tight leading-none">
-            Radio
-          </span>
-        </motion.button>
-
-        {/* 2. Archive */}
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.94 }}
-          transition={SPRING_TAP}
-          onClick={() => {
-            triggerHaptic(8);
-            onSelectTab('archive');
-          }}
-          className={`flex-1 h-full min-h-[48px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer will-change-transform ${
-            activeTab === 'archive'
-              ? 'text-[#FACC15]'
-              : 'text-neutral-500 hover:text-neutral-200'
-          }`}
-          aria-label="Episode Archive"
-          aria-current={activeTab === 'archive' ? 'page' : undefined}
-        >
-          <Archive className="w-5 h-5" />
-          <span className="text-[11px] font-semibold tracking-tight leading-none">
-            Archive
-          </span>
-        </motion.button>
-
-        {/* 3. Shuffle */}
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.94 }}
-          transition={SPRING_TAP}
-          onClick={() => {
-            triggerHaptic(10);
-            onPlayShuffle();
-          }}
-          className="flex-1 h-full min-h-[48px] flex flex-col items-center justify-center gap-1 text-neutral-500 hover:text-neutral-200 transition-colors cursor-pointer will-change-transform"
-          aria-label="Shuffle Episode"
-        >
-          <Shuffle className="w-5 h-5" />
-          <span className="text-[11px] font-semibold tracking-tight leading-none">
-            Shuffle
-          </span>
-        </motion.button>
-
-        {/* 4. Now Playing */}
-        {hasTrack && (
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            transition={SPRING_TAP}
-            onClick={() => {
-              triggerHaptic(8);
-              onSelectTab('player');
-            }}
-            className={`flex-1 h-full min-h-[48px] flex flex-col items-center justify-center gap-1 relative transition-colors cursor-pointer will-change-transform ${
-              activeTab === 'player'
-                ? 'text-[#FACC15]'
-                : 'text-neutral-500 hover:text-neutral-200'
-            }`}
-            aria-label="Now Playing"
-            aria-current={activeTab === 'player' ? 'page' : undefined}
-          >
-            <span className="relative">
-              <Disc3
-                className={`w-5 h-5 ${isPlaying ? 'animate-spin' : ''}`}
-                style={{ animationDuration: '4s' }}
-              />
-              {isPlaying && (
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-black bg-[#FACC15]" />
+      <div className="max-w-4xl mx-auto h-16 px-2 grid grid-cols-3 items-center">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <motion.button
+              key={tab.id}
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_TAP}
+              onClick={() => {
+                triggerHaptic(8);
+                onSelectTab(tab.id);
+              }}
+              className={`relative h-full min-h-[48px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer will-change-transform ${
+                isActive ? 'text-[#FFD400]' : 'text-neutral-500 hover:text-neutral-200'
+              }`}
+              aria-label={tab.ariaLabel}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="bottom-nav-active-bar"
+                  transition={SPRING_PILL}
+                  className="absolute top-0 w-9 h-[2px] rounded-full bg-[#FFD400]"
+                />
               )}
-            </span>
-            <span className="text-[11px] font-semibold tracking-tight leading-none">
-              Playing
-            </span>
-          </motion.button>
-        )}
+              <span className="relative">
+                <Icon className="w-5 h-5" />
+                {tab.badge !== undefined && (
+                  <span className="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-[#161616] border border-[#2A2A2E] text-[9px] font-bold text-neutral-200 tabular-nums flex items-center justify-center">
+                    {tab.badge > 99 ? '99+' : tab.badge}
+                  </span>
+                )}
+              </span>
+              <span className="text-[11px] font-semibold tracking-tight leading-none">
+                {tab.label}
+              </span>
+            </motion.button>
+          );
+        })}
       </div>
-    </nav>
+    </motion.nav>
   );
 };

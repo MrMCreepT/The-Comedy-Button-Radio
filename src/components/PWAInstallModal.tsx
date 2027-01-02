@@ -30,7 +30,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-black/88"
           onClick={onClose}
         >
           <motion.div
